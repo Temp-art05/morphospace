@@ -12,6 +12,7 @@ import {
 import AxisFilters, { activeFilters } from "./components/AxisFilters";
 import ColorBy from "./components/ColorBy";
 import CompetitorSummaryBox from "./components/CompetitorSummary";
+import DynamicsPanel from "./components/DynamicsPanel";
 import SourceFilter from "./components/SourceFilter";
 import DetailPanel from "./components/DetailPanel";
 import InfoButton from "./components/InfoButton";
@@ -36,6 +37,7 @@ export default function App() {
   const [highlight, setHighlight] = useState<{ source: "search" | "similar"; ids: string[] } | null>(null);
   const [similarBusy, setSimilarBusy] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
+  const [highlightCluster, setHighlightCluster] = useState<number | null>(null);
 
   const [terrain, setTerrain] = useState<TerrainResponse | null>(null);
   const [terrainError, setTerrainError] = useState<string | null>(null);
@@ -88,7 +90,12 @@ export default function App() {
   }, [colorBy, filters, source, reload]);
 
   const points = useMemo(() => data?.points ?? [], [data]);
-  const highlightIds = useMemo(() => highlight?.ids ?? [], [highlight]);
+  // Tô một cụm (từ khối "Vùng đang nóng") được ưu tiên hơn kết quả tìm/giống.
+  const clusterIds = useMemo(
+    () => (highlightCluster == null ? null : points.filter((p) => p.cluster === highlightCluster).map((p) => p.id)),
+    [points, highlightCluster],
+  );
+  const highlightIds = useMemo(() => clusterIds ?? highlight?.ids ?? [], [clusterIds, highlight]);
 
   const similarReq = useRef(0);
   const onSimilar = useCallback(async (id: string) => {
@@ -98,6 +105,7 @@ export default function App() {
     try {
       const r = await fetchSimilar(id);
       if (req !== similarReq.current) return;
+      setHighlightCluster(null);
       setHighlight({ source: "similar", ids: r.results.map((x) => x.id) });
     } catch (e) {
       if (req === similarReq.current) setSimilarError((e as Error).message);
@@ -107,13 +115,22 @@ export default function App() {
   }, []);
 
   const onSearchResults = useCallback((results: SearchResult[] | null) => {
+    if (results) setHighlightCluster(null);
     setHighlight(results ? { source: "search", ids: results.map((r) => r.id) } : null);
   }, []);
 
   const onSelect = useCallback((id: string | null) => {
     setSelectedId(id);
     setSimilarError(null);
-    if (id === null) setHighlight(null);
+    if (id === null) {
+      setHighlight(null);
+      setHighlightCluster(null);
+    }
+  }, []);
+
+  const onHighlightCluster = useCallback((c: number | null) => {
+    setHighlightCluster(c);
+    if (c !== null) setHighlight(null);
   }, []);
 
   const isEmpty = !loading && !error && data !== null && (data.space === null || data.points.length === 0);
@@ -149,7 +166,11 @@ export default function App() {
           <header className="panel-head">
             <h2>Bản đồ</h2>
             <InfoButton id="space.map" label="Bản đồ creative" />
-            {highlight && (
+            {clusterIds ? (
+              <span className="muted small">
+                Cụm {highlightCluster}: {clusterIds.length} creative
+              </span>
+            ) : highlight && (
               <span className="muted small">
                 {highlight.source === "search" ? "Kết quả tìm" : "Creative giống"}: {highlight.ids.length}
               </span>
@@ -251,6 +272,14 @@ export default function App() {
               />
             </details>
           </section>
+
+          <DynamicsPanel
+            reload={reload}
+            highlightCluster={highlightCluster}
+            onHighlightCluster={onHighlightCluster}
+            selectedId={selectedId}
+            onSelectCreative={onSelect}
+          />
 
           <CompetitorSummaryBox reload={reload} />
 

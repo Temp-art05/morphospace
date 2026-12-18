@@ -251,6 +251,42 @@ uv run ms competitor status
 - **Web:** bộ lọc Nguồn (Tất cả / Của mình / Đối thủ), tô màu theo Nguồn, khối Đối thủ (tuổi thọ trung vị, C-index), chi
   tiết creative đối thủ (advertiser, ngày chạy, cờ kiểm duyệt bằng chữ, tuổi thọ dự báo).
 
+## Động lực học và hệ gen
+
+```bash
+uv run ms dynamics hot                         # xếp hạng cụm đang nóng/nguội + mục "Hồi cứu" (precision@k, Spearman)
+uv run ms dynamics hot --asof 2026-11-01 --top 3 --no-backtest
+uv run ms dynamics fatigue                     # creative sắp nhàm (ngày hết dự báo + P10–P90) + "Hồi cứu" (MAE ngày, độ phủ)
+uv run ms dynamics fatigue --by impressions    # trục lượt hiển thị tích luỹ thay cho ngày tuổi; --horizon 7
+uv run ms dynamics genome fit                  # hệ số 9 trục theo dòng app (kéo về dòng cha) + đánh giá bỏ-từng-app
+uv run ms dynamics genome prior --genre game/puzzle/new   # app mới: mượn dòng gần nhất có dữ liệu; hoặc --app <id>
+```
+
+Mọi lệnh có `--json`; mỗi lần chạy ghi `model_run` (`dynamics_hot`, `dynamics_fatigue`, `genome`, `dynamics_backtest`)
+kèm mã băm dữ liệu — cùng dữ liệu + seed ⇒ cùng kết quả. Cần `ms space build` (bản đồ) cho `hot`, số liệu ngày cho
+`fatigue`, nhãn (`ms label build`) cho `genome`; thiếu bước nào lệnh thoát mã 2 kèm lệnh cần chạy.
+
+- **Vùng nóng:** cụm = cụm của bản đồ hiện hành (cụm nhiễu không xếp hạng). Mỗi tuần: spend, tỉ trọng spend, số
+  creative, tỉ lệ thắng (nhãn tuần đã trọn; nhãn ROAS D7 chờ thêm 7 ngày), số ad đối thủ mới. Cột: *tăng/tuần* = tỉ trọng spend tăng bao nhiêu %
+  mỗi tuần trong cửa sổ 8 tuần, kèm khoảng tin cậy 95 % (bootstrap); *dịch tâm* / *drift* = tâm và phân phối spend
+  trong cụm dịch đi bao xa giữa nửa đầu và nửa sau cửa sổ (0–1, theo đường chéo bản đồ); *đối thủ* = số ad đối thủ
+  mới/tuần tăng thêm. "Nóng" = khoảng tin cậy trên 0 **và** tăng ≥ `hot_min_growth` (3 %/tuần); "nguội" ngược lại.
+- **Sắp nhàm:** IPM theo ngày (hoặc nghìn lượt hiển thị tích luỹ) khớp mô hình mũ và Weibull, chọn theo AICc; không
+  tốt hơn đường phẳng ⇒ "không suy giảm". Hết hiệu quả = đường khớp < 50 % đỉnh (`fatigue_end_ratio`); "sắp nhàm" =
+  hết trong 14 ngày. Chỉ xét creative có hiển thị trong 7 ngày gần nhất. Khoảng P10–P90 bằng bootstrap
+  `fatigue_n_boot` (100) lần khớp mỗi creative — tăng thì chậm tuyến tính.
+- **Hồi cứu:** cắt lùi (2 tuần / 14 ngày), tính lại chỉ với dữ liệu trước mốc, so với thực tế sau mốc. Vùng nóng so
+  baseline ngẫu nhiên và "giữ nguyên"; sắp nhàm so luật CPI của `ms ua` (CPI 7 ngày ≥ 1,3 × tuần trước) và "không ai
+  nhàm". Giới hạn đã biết: đường Weibull dốc dần (k ≈ 2) nhìn sớm trông như đường mũ thoải ⇒ dự báo muộn.
+- **Hệ gen:** cây `*` → `game` → `game/puzzle` → `game/puzzle/match3` → `app:<id>`; hệ số mỗi nút kéo về nút cha
+  (`genome_lambda`), tỉ lệ thắng theo cụm kéo về cha (`genome_prior_strength`). App/dòng chưa có nhãn mượn nút tổ
+  tiên gần nhất có nhãn. Đánh giá bỏ-một-app so "mượn dòng" với "chỉ gốc"; không đo "không pooling" vì app
+  mới không có dữ liệu riêng để xếp.
+- **Web:** trang bản đồ có khối "Vùng đang nóng" (bấm để tô cụm) và "Creative sắp nhàm" (bấm để xem chi tiết); API
+  `/api/dynamics/hot`, `/api/dynamics/fatigue`, `/api/dynamics/genome?genre=…|app=…` chỉ đọc lần chạy mới nhất.
+- **Đọc đúng:** đây là số liệu QUAN SÁT — nền tảng dồn tiền cho creative thắng sớm, hiệu quả giảm có thể do đổi tệp
+  người xem. Dùng để xếp ưu tiên; kết luận nhân quả phải qua A/B test của nền tảng (D-5).
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,

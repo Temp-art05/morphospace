@@ -459,3 +459,48 @@ features:
     next: dynamics
     api: ["/api/competitor/summary"]
     web: map
+  # ---- ⑥ Động lực & sinh thái (P6) ----
+  - id: dynamics.hot
+    cycle_step: 6
+    title: Vùng đang nóng
+    summary: >-
+      Theo dõi từng cụm trên bản đồ theo tuần: tiền đang dồn vào cụm nào (tỉ trọng spend tăng bao nhiêu %/tuần, kèm
+      khoảng tin cậy), cụm nào thắng nhiều lên, đối thủ có đổ creative mới vào không, và tâm cụm có dịch đi không.
+      "Nóng" = tăng rõ (khoảng tin cậy trên 0 và ≥ ~3 %/tuần); "nguội" = giảm rõ. Kèm hồi cứu: cắt lùi vài tuần,
+      đoán vùng nóng rồi so với thực tế sau đó, để biết tín hiệu này đáng tin tới đâu. Là số quan sát để xếp ưu tiên,
+      không phải nhân quả. Bấm một vùng để tô nó trên bản đồ.
+    inputs: [bản đồ hiện hành (ms space build), số liệu ngày (ms ingest), nhãn thắng (ms label build, tuỳ chọn), quảng cáo đối thủ (tuỳ chọn)]
+    outputs: [bảng xếp hạng cụm (tăng/tuần ± CI, trạng thái, dịch tâm, drift), chỉ số hồi cứu precision@k / Spearman, model_run]
+    prev: competitor
+    next: causal
+    cli: ms dynamics hot
+    api: ["/api/dynamics/hot"]
+    web: map
+  - id: dynamics.fatigue
+    cycle_step: 6
+    title: Creative sắp nhàm
+    summary: >-
+      Với mỗi creative đang chạy, vẽ đường hiệu quả (IPM) theo ngày tuổi hoặc lượt hiển thị tích luỹ, khớp đường cong
+      suy giảm rồi dự báo ngày hiệu quả còn dưới một nửa đỉnh, kèm khoảng P10–P90. "Sắp nhàm" = hết trong 14 ngày
+      tới: nên chuẩn bị creative thay thế. Kèm hồi cứu: cắt lùi 14 ngày, đoán rồi so với thực tế, so với luật CPI cũ.
+    inputs: [số liệu ngày theo creative (ms ingest)]
+    outputs: [danh sách creative sắp nhàm (ngày hết dự báo + khoảng), MAE ngày / độ phủ khoảng / precision-recall hồi cứu, model_run]
+    prev: competitor
+    next: causal
+    cli: ms dynamics fatigue
+    api: ["/api/dynamics/fatigue"]
+    web: map
+  - id: dynamics.genome
+    cycle_step: 6
+    title: Hệ gen theo dòng app
+    summary: >-
+      Học trục creative nào hợp với dòng app nào (game → puzzle → match3 …), dòng con dựa vào dòng cha khi ít dữ
+      liệu. App mới chưa có số liệu sẽ mượn điểm xuất phát từ dòng gần nhất: trục nào nên đẩy lên, cụm nào trên bản đồ
+      nên thử trước. Đánh giá bằng cách bỏ hẳn từng app rồi đoán lại.
+    inputs: [nhãn thắng (ms label build), 9 trục creative (ms space build), dòng app (bảng app)]
+    outputs: [hệ số trục theo từng dòng, tỉ lệ thắng ước lượng theo cụm, điểm xuất phát cho app mới, model_run]
+    prev: competitor
+    next: causal
+    cli: [ms dynamics genome fit, ms dynamics genome prior]
+    api: ["/api/dynamics/genome"]
+    web: null

@@ -708,3 +708,84 @@ h4 {
   padding: 4px 0;
   border-bottom: 1px solid rgba(127, 127, 127, 0.2);
 }
+
+/* Động lực (Phase 6) */
+.dyn-block + .dyn-block {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.dyn-list {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.dyn-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+}
+.dyn-item:not(.fatigue) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+}
+.dyn-item.active {
+  background: var(--active-bg);
+  border-color: var(--accent);
+}
+.dyn-item.soon {
+  border-left: 3px solid var(--danger);
+}
+.dyn-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.dyn-col {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.dyn-thumb {
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex-shrink: 0;
+  background: var(--code-bg);
+}
+.dyn-badge {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--code-bg);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.dyn-badge.hot {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.dyn-badge.cooling {
+  background: var(--active-bg);
+  color: var(--accent);
+}
+.dyn-stale {
+  margin: 4px 0;
+  padding: 4px 8px;
+  background: var(--hint-bg);
+  border: 1px solid var(--hint-border);
+  border-radius: 4px;
+}

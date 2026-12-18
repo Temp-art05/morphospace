@@ -302,3 +302,76 @@ export interface TerrainResponse {
 export function fetchTerrain(signal?: AbortSignal): Promise<TerrainResponse> {
   return getJson<TerrainResponse>("/api/terrain", signal);
 }
+
+// --- Động lực học (Phase 6) ---
+
+export type HotStatus = "hot" | "cooling" | "stable" | "insufficient";
+
+export interface HotItem {
+  cluster: number;
+  rank: number | null;
+  status: HotStatus;
+  growth: number; // log tăng trưởng mỗi tuần
+  growth_lo: number;
+  growth_hi: number;
+  win_growth: number;
+  shift: number;
+  drift: number;
+  competitor_growth: number;
+  score: number | null;
+  spend_share: number | null; // 0–1
+  cx: number | null;
+  cy: number | null;
+}
+
+export interface HotResponse {
+  run_id: string | null;
+  space_id: string | null;
+  as_of: string | null;
+  created_at: string | null;
+  stale: boolean;
+  items: HotItem[];
+  reason: string | null;
+}
+
+export interface FatigueItem {
+  creative_id: string;
+  status: "ok";
+  model: string;
+  end_date: string;
+  end_date_lo: string | null;
+  end_date_hi: string | null;
+  days_left: number;
+  current_ratio: number | null;
+  soon: boolean;
+}
+
+export interface FatigueResponse {
+  run_id: string | null;
+  as_of: string | null;
+  axis: "days" | "impressions" | null;
+  horizon_days: number | null;
+  created_at: string | null;
+  counts: Record<string, number>;
+  items: FatigueItem[];
+  reason: string | null;
+}
+
+export function fetchDynamicsHot(signal?: AbortSignal): Promise<HotResponse> {
+  return getJson<HotResponse>("/api/dynamics/hot", signal);
+}
+
+export function fetchDynamicsFatigue(limit = 50, signal?: AbortSignal): Promise<FatigueResponse> {
+  return getJson<FatigueResponse>(`/api/dynamics/fatigue?limit=${limit}`, signal);
+}
+
+/** Genome của một app hoặc một thể loại (chưa dùng trên UI; kiểu để mở). */
+export type GenomeResponse = Record<string, unknown>;
+
+export function fetchDynamicsGenome(
+  by: { app: string } | { genre: string },
+  signal?: AbortSignal,
+): Promise<GenomeResponse> {
+  const qs = new URLSearchParams("app" in by ? { app: by.app } : { genre: by.genre });
+  return getJson<GenomeResponse>(`/api/dynamics/genome?${qs.toString()}`, signal);
+}

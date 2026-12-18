@@ -441,6 +441,142 @@ def create_app(cfg, *, text_encoder=None) -> FastAPI:
         return {"space_id": sm["id"], "run_id": r[0], "grid": grid, "bbox": bbox, "cells": cells,
                 "support": support, "created_at": str(r[1]), "reason": None}  # fmt: skip
 
+    # ---- động lực học (P6): chỉ đọc run mới nhất, không tính lại khi GET --------------------------------
+
+    def latest_run(con, kind: str):
+        return con.execute(
+            "SELECT id, params, metrics, created_at FROM model_run WHERE kind = ? "
+            "ORDER BY created_at DESC, id DESC LIMIT 1",
+            [kind],
+        ).fetchone()
+
+    @app.get("/api/dynamics/hot")
+    def dynamics_hot():
+        empty = {
+            "run_id": None,
+            "space_id": None,
+            "as_of": None,
+            "created_at": None,
+            "stale": False,
+            "items": [],
+            "reason": "Chưa có phân tích — chạy `ms dynamics hot`",
+        }
+        with db() as con:
+            r = latest_run(con, "dynamics_hot") if con is not None else None
+            if r is None:
+                return empty
+            params = json.loads(r[1])
+            items = _rows(
+                con.execute(
+                    """
+                    SELECT g.cluster, g.rank, g.status, g.growth, g.growth_lo, g.growth_hi, g.win_growth,
+                           g.shift, g.drift, g.competitor_growth, g.score, w.spend_share, w.cx, w.cy
+                    FROM dyn_region g LEFT JOIN (
+                        SELECT cluster, arg_max(spend_share, week) AS spend_share, arg_max(cx, week) AS cx,
+                               arg_max(cy, week) AS cy
+                        FROM dyn_cluster_week WHERE model_run_id = ? GROUP BY cluster
+                    ) w ON w.cluster = g.cluster
+                    WHERE g.model_run_id = ? ORDER BY g.rank NULLS LAST, g.cluster
+                    """,
+                    [r[0], r[0]],
+                )
+            )
+            cur = current_space(con)
+        stale = cur is None or cur["id"] != params.get("space_id")
+        return {
+            "run_id": r[0],
+            "space_id": params.get("space_id"),
+            "as_of": params.get("as_of"),
+            "created_at": str(r[3]),
+            "stale": stale,
+            "items": items,
+            "reason": None,
+        }
+
+    @app.get("/api/dynamics/fatigue")
+    def dynamics_fatigue(limit: int = Query(50, ge=1, le=500)):
+        empty = {
+            "run_id": None,
+            "as_of": None,
+            "axis": None,
+            "horizon_days": None,
+            "created_at": None,
+            "counts": {},
+            "items": [],
+            "reason": "Chưa có phân tích — chạy `ms dynamics fatigue`",
+        }
+        with db() as con:
+            r = latest_run(con, "dynamics_fatigue") if con is not None else None
+            if r is None:
+                return empty
+            rows = con.execute(
+                "SELECT creative_id, model, params, end_date, current_ratio FROM fatigue_fit "
+                "WHERE model_run_id = ? AND status = 'ok' ORDER BY end_date, creative_id LIMIT ?",
+                [r[0], limit],
+            ).fetchall()
+        params, metrics = json.loads(r[1]), json.loads(r[2] or "{}")
+        horizon = params.get("fatigue_horizon_days")
+        items = []
+        for cid, model, p, end_date, ratio in rows:
+            p = json.loads(p or "{}")
+            left = p.get("days_left")
+            items.append(
+                {
+                    "creative_id": cid,
+                    "status": "ok",
+                    "model": model,
+                    "end_date": str(end_date),
+                    "end_date_lo": p.get("end_date_lo"),
+                    "end_date_hi": p.get("end_date_hi"),
+                    "days_left": left,
+                    "current_ratio": ratio,
+                    "soon": left is not None and horizon is not None and left <= horizon,
+                }
+            )
+        counts = {k: v for k, v in metrics.items() if k != "n_soon"}
+        return {
+            "run_id": r[0],
+            "as_of": params.get("as_of"),
+            "axis": params.get("axis"),
+            "horizon_days": horizon,
+            "created_at": str(r[3]),
+            "counts": counts,
+            "items": items,
+            "reason": None,
+        }
+
+    @app.get("/api/dynamics/genome")
+    def dynamics_genome(app_id: str | None = Query(None, alias="app"), genre: str | None = None):
+        from morphospace.dynamics import genome
+
+        if bool(app_id) == bool(genre):
+            raise HTTPException(422, "cần đúng một trong hai tham số: app hoặc genre")
+        empty = {
+            "run_id": None,
+            "node": None,
+            "borrowed_from": None,
+            "n_labels": 0,
+            "coef": {},
+            "items": [],
+            "reason": "Chưa có hệ gen — chạy `ms dynamics genome fit`",
+        }
+        with db() as con:
+            if con is None:
+                return empty
+            try:
+                pr = genome.prior_for(con, app_id=app_id, genre_path=genre)
+            except genome.NoGenome:
+                return empty
+        return {
+            "run_id": pr.run_id,
+            "node": pr.node,
+            "borrowed_from": pr.borrowed_from,
+            "n_labels": pr.n_labels,
+            "coef": pr.coef,
+            "items": pr.top_clusters,
+            "reason": None,
+        }
+
     # ---- media ----------------------------------------------------------------------------------------
 
     def original(cid: str) -> Path:
