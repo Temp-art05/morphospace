@@ -179,3 +179,178 @@ def suggestions(
         typer.echo("không có gợi ý gộp")
     for a, b, d, st in rows:
         typer.echo(f"{st:8} d={d:<2} {a}  {b}")
+
+
+# ---- P10: cấu hình campaign, revenue, tỉ giá ------------------------------------------------------------
+
+
+@ingest_app.command("snapshot")
+def snapshot(
+    network: list[str] = typer.Option(
+        None, "--network", help="Chỉ mạng này (lặp được). Mặc định: mọi mạng có key trong .env."
+    ),
+    day: str = typer.Option(None, "--date", help="Ngày chụp YYYY-MM-DD (mặc định hôm nay; dùng để bù/test)."),
+    account: str = typer.Option(None, help="Chỉ một tài khoản."),
+    no_metrics: bool = typer.Option(False, "--no-metrics", help="Không kéo số theo geo."),
+) -> None:
+    """Chụp cấu hình campaign (budget, bid, geo, đối tượng, learning) + log thay đổi + số geo + giai đoạn.
+
+    Chỉ ĐỌC nền tảng (D-8). Chạy hằng ngày (cron/launchd): Google chỉ giữ change_event 30 ngày.
+    """
+    from morphospace.decide.stage import compute_stages
+    from morphospace.ingest.config_snapshot import run_snapshot
+
+    c, con, _ = _open()
+    d = _date(day) or date.today()
+    nets = [n.replace("-", "_") for n in network] if network else list(registry.CONNECTORS)
+    unknown = [n for n in nets if n not in registry.CONNECTORS]
+    if unknown:
+        raise typer.BadParameter(f"mạng không hỗ trợ: {', '.join(unknown)}")
+    missing: list[str] = []
+    errors = ran = 0
+    for net in nets:
+        try:
+            conn = registry.build(net, max_retries=c.ingest.http_max_retries)
+        except MissingCredentials as e:
+            missing.append(f"{net}: {', '.join(e.names)}")
+            continue
+        ran += 1
+        rep = run_snapshot(con, conn, day=d, cfg=c.ingest, accounts=[account] if account else None,
+                           metrics=not no_metrics)  # fmt: skip
+        typer.echo(
+            f"{net}: {d} · tài khoản {', '.join(rep.accounts)} · cấu hình {rep.rows} dòng · "
+            f"thay đổi {rep.events} (diff) + {rep.api_events} (log nền tảng) · geo {rep.geo_rows} dòng"
+        )
+        for e in rep.errors:
+            typer.echo(f"  lỗi: {e}", err=True)
+        errors += len(rep.errors)
+    for m in missing:
+        typer.echo(f"bỏ qua (thiếu biến môi trường) {m}", err=True)
+    if ran == 0:
+        raise typer.Exit(2)
+    n = compute_stages(con, d, c.decide)
+    typer.echo(f"giai đoạn: cập nhật {n} campaign/adset")
+    if errors:
+        raise typer.Exit(1)
+
+
+@ingest_app.command("revenue")
+def revenue(
+    source: str = typer.Argument(..., help="admob | platform | skan | firebase | manual"),
+    file: Path = typer.Argument(None, exists=True, dir_okay=False, help="CSV (chỉ với manual)."),
+    since: str = typer.Option(None, help="Từ ngày YYYY-MM-DD (mặc định: 7 ngày trước --until)."),
+    until: str = typer.Option(None, help="Đến ngày YYYY-MM-DD (mặc định: hôm nay)."),
+) -> None:
+    """Nhập revenue khi chưa có MMP (app × geo × ngày; platform/skan theo campaign)."""
+    from datetime import timedelta
+
+    from morphospace.ingest.base import require_env
+    from morphospace.ingest.revenue import SOURCES
+    from morphospace.ingest.revenue.base import upsert_revenue
+
+    if source not in SOURCES:
+        raise typer.BadParameter(f"nguồn phải là một trong: {', '.join(SOURCES)}")
+    c, con, _ = _open()
+    d_to = _date(until) or date.today()
+    d_from = _date(since) or d_to - timedelta(days=7)
+    try:
+        if source == "manual":
+            from morphospace.ingest.revenue.manual import import_revenue_csv
+
+            if file is None:
+                raise typer.BadParameter("manual cần đường dẫn CSV")
+            rep = import_revenue_csv(con, file)
+            typer.echo(f"revenue manual: nhập {rep.ok}/{rep.total} dòng")
+            for line, msg in rep.errors:
+                typer.echo(f"  dòng {line}: {msg}")
+            if rep.total and rep.ok == 0:
+                raise typer.Exit(1)
+            return
+        aliases, src = (), None
+        if source == "admob":
+            from morphospace.ingest.revenue.admob import AdMobSource
+
+            src = AdMobSource(transport=registry.TEST_TRANSPORT, sleep=registry.TEST_SLEEP or time.sleep,
+                              max_retries=c.ingest.http_max_retries)  # fmt: skip
+            rows = list(src.pull(d_from, d_to))
+            aliases = src.aliases()
+        elif source in ("platform", "skan"):
+            from morphospace.ingest.revenue.platform import PlatformRevenue
+            from morphospace.ingest.revenue.skan import SkanRevenue
+
+            rows = list((PlatformRevenue if source == "platform" else SkanRevenue)(con).pull(d_from, d_to))
+        else:
+            from morphospace.ingest.revenue.firebase_bq import FirebaseBQSource
+
+            env = require_env("GOOGLE_CLOUD_PROJECT", "FIREBASE_BQ_DATASET")
+            src = FirebaseBQSource(con, monthly_usd=c.budget.monthly_usd, project=env["GOOGLE_CLOUD_PROJECT"],
+                                   dataset=env["FIREBASE_BQ_DATASET"])  # fmt: skip
+            rows = list(src.pull(d_from, d_to))
+    except MissingCredentials as e:
+        typer.echo(f"{source}: {e}", err=True)
+        raise typer.Exit(2) from None
+    except ValueError as e:
+        typer.echo(f"lỗi: {e}", err=True)
+        raise typer.Exit(2) from None
+    n = upsert_revenue(con, rows, aliases=aliases)
+    usd = sum(r.revenue_usd for r in rows)
+    typer.echo(f"revenue {source}: {d_from} → {d_to} · {n} dòng · {usd:,.2f} USD")
+    if getattr(src, "skipped_names", None) is not None and src.skipped:
+        names = ", ".join(f"{k} ×{v}" for k, v in src.skipped_names.most_common(10))
+        typer.echo(
+            f"  cảnh báo: bỏ qua {src.skipped} dòng ({src.skipped_usd:,.2f} USD)"
+            + (f" — tên nước lạ: {names}" if names else ""),
+            err=True,
+        )
+
+
+@ingest_app.command("fx")
+def fx(file: Path = typer.Argument(..., exists=True, dir_okay=False, help="CSV date,currency,usd.")) -> None:
+    """Nhập tỉ giá (1 đơn vị tiền tệ = usd USD) để quy spend/revenue về USD. Không gọi API."""
+    from morphospace.ingest.revenue.fx import import_fx
+
+    _, con, _ = _open()
+    try:
+        rep = import_fx(con, file)
+    except ValueError as e:
+        typer.echo(f"lỗi: {e}", err=True)
+        raise typer.Exit(2) from None
+    typer.echo(f"tỉ giá: nhập {rep.ok}/{rep.total} dòng")
+    for line, msg in rep.errors:
+        typer.echo(f"  dòng {line}: {msg}")
+    if rep.total and rep.ok == 0:
+        raise typer.Exit(1)
+
+
+@ingest_app.command("alias")
+def alias(
+    file: Path = typer.Argument(..., exists=True, dir_okay=False, help="CSV source,ext_app_id,app_id."),
+) -> None:
+    """Map id app riêng của mạng (Meta/TikTok/Unity/AdMob) sang store id để ghép spend với revenue AdMob.
+
+    `source` = tên mạng (meta, tiktok, unity, admob…); `app_id` = package Android hoặc số App Store.
+    Không gọi API.
+    """
+    import csv
+
+    from morphospace.ingest.config_snapshot import write_aliases
+
+    _, con, _ = _open()
+    with file.open(newline="", encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    need = {"source", "ext_app_id", "app_id"}
+    if rows and not need <= set(rows[0]):
+        typer.echo(f"lỗi: CSV cần cột {', '.join(sorted(need))}", err=True)
+        raise typer.Exit(2)
+    by_src: dict[str, list[tuple[str, str]]] = {}
+    bad = 0
+    for r in rows:
+        src, ext, app = (str(r.get(k) or "").strip() for k in ("source", "ext_app_id", "app_id"))
+        if not (src and ext and app):
+            bad += 1
+            continue
+        by_src.setdefault(src.lower().replace("-", "_"), []).append((ext, app))
+    n = sum(write_aliases(con, s, pairs) for s, pairs in by_src.items())
+    typer.echo(f"alias: ghi {n}/{len(rows)} dòng" + (f" · bỏ {bad} dòng thiếu cột" if bad else ""))
+    if rows and n == 0:
+        raise typer.Exit(1)

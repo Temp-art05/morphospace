@@ -1,0 +1,25 @@
+{
+ "customer": [{"results": [{"customer": {"resourceName": "customers/111", "currencyCode": "USD", "timeZone": "America/Los_Angeles"}}]}],
+ "campaigns": [{"results": [
+  {"campaign": {"resourceName": "customers/111/campaigns/9001", "id": "9001", "name": "UAC Puzzle", "status": "ENABLED",
+                "advertisingChannelType": "MULTI_CHANNEL", "biddingStrategyType": "TARGET_CPA",
+                "targetCpa": {"targetCpaMicros": "1500000"},
+                "appCampaignSetting": {"appId": "com.example.puzzle", "biddingStrategyGoalType": "OPTIMIZE_INSTALLS_TARGET_INSTALL_COST"},
+                "primaryStatus": "ELIGIBLE", "primaryStatusReasons": ["BIDDING_STRATEGY_LEARNING"],
+                "startDate": "2026-11-01", "endDate": "2037-12-30"},
+   "campaignBudget": {"resourceName": "customers/111/campaignBudgets/77", "amountMicros": "25000000", "period": "DAILY"}},
+  {"campaign": {"resourceName": "customers/111/campaigns/9002", "id": "9002", "name": "UAC Puzzle tROAS", "status": "PAUSED",
+                "advertisingChannelType": "MULTI_CHANNEL", "biddingStrategyType": "TARGET_ROAS",
+                "targetRoas": {"targetRoas": 1.2},
+                "appCampaignSetting": {"appId": "com.example.puzzle", "biddingStrategyGoalType": "OPTIMIZE_RETURN_ON_ADVERTISING_SPEND"},
+                "primaryStatus": "PAUSED", "primaryStatusReasons": ["CAMPAIGN_PAUSED"],
+                "startDate": "2026-11-20"},
+   "campaignBudget": {"resourceName": "customers/111/campaignBudgets/78", "amountMicros": "40000000", "period": "DAILY"}}
+ ]}],
+ "criteria": [{"results": [
+  {"campaign": {"id": "9001"}, "campaignCriterion": {"type": "LOCATION", "negative": false, "location": {"geoTargetConstant": "geoTargetConstants/2840"}}},
+  {"campaign": {"id": "9001"}, "campaignCriterion": {"type": "LOCATION", "negative": false, "location": {"geoTargetConstant": "geoTargetConstants/2392"}}},
+  {"campaign": {"id": "9001"}, "campaignCriterion": {"type": "LOCATION", "negative": true, "location": {"geoTargetConstant": "geoTargetConstants/2156"}}},
+  {"campaign": {"id": "9002"}, "campaignCriterion": {"type": "LOCATION", "negative": false, "location": {"geoTargetConstant": "geoTargetConstants/2704"}}}
+ ]}]
+}

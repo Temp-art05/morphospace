@@ -1,0 +1,7 @@
+{"code": 0, "message": "OK", "request_id": "r-region", "data": {"region_info": [
+  {"location_id": "1605651", "name": "Thailand", "region_code": "TH", "level": "COUNTRY", "area_type": "ADMIN", "parent_id": "0"},
+  {"location_id": "1562822", "name": "Vietnam", "region_code": "VN", "level": "COUNTRY", "area_type": "ADMIN", "parent_id": "0"},
+  {"location_id": "6252001", "name": "United States", "region_code": "US", "level": "COUNTRY", "area_type": "ADMIN", "parent_id": "0"},
+  {"location_id": "1861060", "name": "Japan", "region_code": "JP", "level": "COUNTRY", "area_type": "ADMIN", "parent_id": "0"},
+  {"location_id": "5332921", "name": "California", "region_code": "US-CA", "level": "PROVINCE", "area_type": "ADMIN", "parent_id": "6252001"}
+]}}

@@ -1,0 +1,11 @@
+{
+ "campaigns": {"code": 200, "msg": "success", "data": {"total": 2, "page": 1, "limit": 50, "list": [
+  {"campaign_id": 101, "campaign_name": "Camp A", "package_name": "com.example.a", "platform": "ANDROID", "status": "RUNNING"},
+  {"campaign_id": 102, "campaign_name": "Camp B", "package_name": "com.example.b", "platform": "IOS"}
+ ]}},
+ "offers": {"code": 200, "msg": "success", "data": {"total": 2, "page": 1, "limit": 50, "list": [
+  {"offer_id": 201, "offer_name": "Offer 1", "campaign_id": 101, "status": "RUNNING", "billing_type": "CPI",
+   "bid_rate": 1.1, "daily_budget": 80, "target_geo": "US,JP"},
+  {"offer_id": 202, "offer_name": "Offer 2", "campaign_id": 102, "status": "PAUSED", "target_geo": ["kr"]}
+ ]}}
+}

@@ -1,0 +1,13 @@
+[
+  {"header": {"dateRange": {"startDate": {"year": 2026, "month": 12, "day": 10}, "endDate": {"year": 2026, "month": 12, "day": 11}},
+              "localizationSettings": {"currencyCode": "USD"}}},
+  {"row": {"dimensionValues": {"DATE": {"value": "20261210"}, "APP": {"value": "ca-app-pub-0000000000000001~1111111111", "displayLabel": "Puzzle Demo"}, "COUNTRY": {"value": "VN"}},
+           "metricValues": {"ESTIMATED_EARNINGS": {"microsValue": "30000000"}, "IMPRESSIONS": {"integerValue": "10000"}, "AD_REQUESTS": {"integerValue": "12000"}, "MATCHED_REQUESTS": {"integerValue": "11000"}}}},
+  {"row": {"dimensionValues": {"DATE": {"value": "20261210"}, "APP": {"value": "ca-app-pub-0000000000000001~1111111111", "displayLabel": "Puzzle Demo"}, "COUNTRY": {"value": "TH"}},
+           "metricValues": {"ESTIMATED_EARNINGS": {"microsValue": "4500000"}, "IMPRESSIONS": {"integerValue": "1500"}, "AD_REQUESTS": {"integerValue": "2000"}, "MATCHED_REQUESTS": {"integerValue": "1800"}}}},
+  {"row": {"dimensionValues": {"DATE": {"value": "20261211"}, "APP": {"value": "ca-app-pub-0000000000000001~1111111111", "displayLabel": "Puzzle Demo"}, "COUNTRY": {"value": "VN"}},
+           "metricValues": {"ESTIMATED_EARNINGS": {"microsValue": "12250000"}, "IMPRESSIONS": {"integerValue": "4900"}, "AD_REQUESTS": {"integerValue": "5000"}, "MATCHED_REQUESTS": {"integerValue": "4950"}}}},
+  {"row": {"dimensionValues": {"DATE": {"value": "20261211"}, "APP": {"value": "ca-app-pub-0000000000000001~2222222222", "displayLabel": "Unlinked Demo"}, "COUNTRY": {"value": "US"}},
+           "metricValues": {"ESTIMATED_EARNINGS": {"microsValue": "1000000"}, "IMPRESSIONS": {"integerValue": "100"}, "AD_REQUESTS": {"integerValue": "150"}, "MATCHED_REQUESTS": {"integerValue": "120"}}}},
+  {"footer": {"matchingRowCount": "4"}}
+]

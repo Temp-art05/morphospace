@@ -3,6 +3,21 @@
 Env: `TIKTOK_ACCESS_TOKEN`, `TIKTOK_ADVERTISER_IDS` (phẩy). Token gửi qua header `Access-Token`.
 TikTok trả HTTP 200 kèm `code` lỗi trong body: 40100 (quá tần suất) ⇒ retry; mã khác ⇒ `ApiError`.
 `preview_url` của video hết hạn sau vài giờ ⇒ tải ngay; 403 ⇒ gọi lại `file/video/ad/info` lấy URL mới.
+
+P10 (chỉ GET): `pull_config` — currency từ `advertiser/info/`; `campaign/get/` + `adgroup/get/`
+(adgroup ⇒ level
+`adset`). Campaign `budget_optimize_on` ⇒ CBO (campaign `budget_type='cbo'`, adgroup của nó `budget=None`).
+budget_mode DAY/TOTAL/INFINITE ⇒ daily/lifetime/none. `location_ids` (id vùng TikTok, GeoNames) ⇒ ISO qua GET
+`tool/region/` (cache theo advertiser; vùng cấp dưới ⇒ mã nước của `region_code`). `secondary_status` chứa
+LEARNING_FAIL/LIMITED ⇒ learning_limited, LEARNING ⇒ learning, DELIVERY_OK ⇒ active.
+`pull_geo_metrics` — report `data_level=AUCTION_CAMPAIGN`, dimensions `campaign_id, stat_time_day,
+country_code`.
+Không có `pull_changes`: Changelog API cần POST tạo task ⇒ log thay đổi bằng diff snapshot (A4).
+
+CẦN KIỂM KHI CÓ KEY (🖐): `report_type` cho dimension `country_code` (đang dùng AUDIENCE), tham số bắt buộc của
+`tool/region/` (placements/objective_type), giá trị `secondary_status` cho learning, trường tự động mở rộng
+đối tượng (`auto_targeting_enabled`/`targeting_optimization_mode`). Không có metric giá trị chuyển đổi ⇒
+`conversion_value=None`.
 """
 
 from __future__ import annotations
@@ -14,8 +29,18 @@ from datetime import date, timedelta
 
 import httpx
 
-from morphospace.ingest.base import AssetRef, Entity, MetricRow, num, require_env, split_ids
+from morphospace.ingest.base import (
+    AssetRef,
+    ConfigRow,
+    Entity,
+    GeoMetricRow,
+    MetricRow,
+    num,
+    require_env,
+    split_ids,
+)
 from morphospace.ingest.http import ApiClient, ApiError, RetryableBody, paginate_page, redact
+from morphospace.ingest.normalize import audience_type, geo_code, money, store_app_id
 
 API_VERSION = "v1.3"
 BASE = f"https://business-api.tiktok.com/open_api/{API_VERSION}"
@@ -25,6 +50,36 @@ METRICS = [
     "spend", "impressions", "clicks", "app_install", "conversion", "video_play_actions", "video_watched_2s",
     "video_views_p25", "video_views_p50", "video_views_p75", "video_views_p100",
 ]  # fmt: skip
+GEO_METRICS = ["spend", "impressions", "clicks", "app_install"]
+BUDGET_MODE = {"BUDGET_MODE_DAY": "daily", "BUDGET_MODE_DYNAMIC_DAILY_BUDGET": "daily",
+               "BUDGET_MODE_TOTAL": "lifetime", "BUDGET_MODE_INFINITE": "none"}  # fmt: skip
+
+
+def _learning(secondary: str | None) -> str | None:
+    s = str(secondary or "").upper()
+    if "LEARNING_FAIL" in s or "LIMITED" in s:
+        return "learning_limited"
+    if "LEARNING" in s:
+        return "learning"
+    if "DELIVERY_OK" in s:
+        return "active"
+    return None
+
+
+def _positive(*values) -> float | None:
+    for v in values:
+        if (x := num(v)) is not None and x > 0:
+            return x
+    return None
+
+
+def _budget(obj: dict, cbo: bool) -> tuple[float | None, str | None]:
+    if cbo:
+        return None, "cbo"
+    btype = BUDGET_MODE.get(str(obj.get("budget_mode") or ""))
+    if btype in (None, "none"):
+        return None, btype
+    return (money(obj.get("budget"), "unit") if _positive(obj.get("budget")) else None), btype
 
 
 class TikTokConnector:
@@ -50,6 +105,9 @@ class TikTokConnector:
             secrets=[self._token],
         )
         self._ads: dict[str, list[dict]] = {}
+        self._currencies: dict[str, str | None] = {}
+        self._regions: dict[str, dict[str, str]] = {}
+        self._aliases: dict[str, str] = {}
 
     def accounts(self) -> list[str]:
         return list(self._accounts)
@@ -74,6 +132,18 @@ class TikTokConnector:
             check=self._check,
         )
 
+    def _note_app(self, g: dict) -> str | None:
+        """`app_id` nội bộ TikTok ⇒ alias sang store id từ `app_download_url` (hoặc `package`) của adgroup."""
+        app = g.get("app_id")
+        store = store_app_id(g.get("app_download_url")) or g.get("package") or g.get("app_package_id")
+        if app and store:
+            self._aliases[str(app)] = str(store)
+        return app
+
+    def app_aliases(self) -> list[tuple[str, str]]:
+        """(id app của mạng, store id) thấy được trong lần kéo gần nhất ⇒ `app_alias` (source = mạng)."""
+        return sorted(self._aliases.items())
+
     def pull_entities(self, account: str, since: date | None) -> Iterator[Entity]:
         p = {"advertiser_id": account}
         for c in self._list("/campaign/get/", p):
@@ -82,7 +152,7 @@ class TikTokConnector:
         for g in self._list("/adgroup/get/", p):
             yield Entity("tiktok", "adgroup", str(g["adgroup_id"]), str(g.get("campaign_id")),
                          g.get("adgroup_name"),
-                         g.get("operation_status"), app_id=g.get("app_id"), raw=g)  # fmt: skip
+                         g.get("operation_status"), app_id=self._note_app(g), raw=g)  # fmt: skip
         ads = list(self._list("/ad/get/", p))
         self._ads[account] = ads
         for a in ads:
@@ -167,3 +237,149 @@ class TikTokConnector:
                     "tiktok", ext_id, "video", url=it.get("preview_url"), ad_ext_id=ad_id, ext=".mp4",
                     refresh=lambda v=ext_id: self._fresh_video_url(account, v),
                 )  # fmt: skip
+
+    # ---- P10: cấu hình, số theo geo (chỉ GET) ----------------------------------------------------------
+
+    def _currency(self, account: str) -> str | None:
+        if account not in self._currencies:
+            body = self.api.get_json(
+                "/advertiser/info/",
+                params={
+                    "advertiser_ids": json.dumps([account]),
+                    "fields": json.dumps(["currency", "timezone"]),
+                },
+                check=self._check,
+            )
+            got = (body.get("data") or {}).get("list") or []
+            self._currencies[account] = got[0].get("currency") if got else None
+        return self._currencies[account]
+
+    def _region_map(self, account: str) -> dict[str, str]:
+        if account not in self._regions:
+            body = self.api.get_json(
+                "/tool/region/",
+                params={
+                    "advertiser_id": account,
+                    "placements": json.dumps(["PLACEMENT_TIKTOK"]),
+                    "objective_type": "APP_PROMOTION",
+                },
+                check=self._check,
+            )
+            out: dict[str, str] = {}
+            for r in (body.get("data") or {}).get("region_info") or []:
+                if (g := geo_code(str(r.get("region_code") or "")[:2])) and r.get("location_id") is not None:
+                    out[str(r["location_id"])] = g
+            self._regions[account] = out
+        return self._regions[account]
+
+    def _geos(self, account: str, location_ids) -> tuple[str, ...] | None:
+        if not location_ids:
+            return None
+        regions = self._region_map(account)
+        return tuple(sorted({regions[str(i)] for i in location_ids if str(i) in regions})) or None
+
+    def pull_config(self, account: str) -> Iterator[ConfigRow]:
+        cur = self._currency(account)
+        p = {"advertiser_id": account}
+        cbo: set[str] = set()
+        for c in self._list("/campaign/get/", p):
+            cid = str(c["campaign_id"])
+            is_cbo = bool(c.get("budget_optimize_on"))
+            if is_cbo:
+                cbo.add(cid)
+                budget, btype = money(c.get("budget"), "unit") if _positive(c.get("budget")) else None, "cbo"
+            else:
+                budget, btype = _budget(c, False)
+            yield ConfigRow(
+                network="tiktok",
+                level="campaign",
+                ext_id=cid,
+                account_id=account,
+                currency=cur,
+                budget=budget,
+                budget_type=btype,
+                optimization_goal=c.get("objective_type"),
+                status=c.get("operation_status"),
+                raw=c,
+            )
+        for g in self._list("/adgroup/get/", p):
+            camp = str(g.get("campaign_id") or "") or None
+            budget, btype = _budget(g, camp in cbo)
+            if g.get("placement_type") == "PLACEMENT_TYPE_AUTOMATIC":
+                placements: tuple[str, ...] | None = ("automatic",)
+            else:
+                placements = tuple(sorted(g.get("placements") or [])) or None
+            sched = {
+                k: v
+                for k, v in (
+                    ("type", g.get("schedule_type")),
+                    ("start", g.get("schedule_start_time")),
+                    ("end", g.get("schedule_end_time")),
+                )
+                if v
+            }
+            advantage = (
+                bool(g.get("auto_targeting_enabled")) or g.get("targeting_optimization_mode") == "AUTOMATIC"
+            )
+            yield ConfigRow(
+                network="tiktok",
+                level="adset",
+                ext_id=str(g["adgroup_id"]),
+                account_id=account,
+                parent_ext_id=camp,
+                app_id=self._note_app(g),
+                currency=cur,
+                budget=budget,
+                budget_type=btype,
+                bid_strategy=g.get("bid_type"),
+                bid_amount=_positive(g.get("conversion_bid_price"), g.get("bid_price")),
+                optimization_goal=g.get("optimization_goal"),
+                geos=self._geos(account, g.get("location_ids")),
+                audience_type=audience_type(
+                    advantage=advantage,
+                    custom=bool(g.get("audience_ids")),
+                    interest=bool(g.get("interest_category_ids") or g.get("interest_keyword_ids")),
+                ),
+                placements=placements,
+                schedule=sched or None,
+                status=g.get("operation_status"),
+                learning_status=_learning(g.get("secondary_status")),
+                raw=g,
+            )
+
+    def pull_geo_metrics(self, account: str, date_from: date, date_to: date) -> Iterator[GeoMetricRow]:
+        cur = self._currency(account)
+        agg: dict[tuple[date, str, str], dict] = {}
+        start = date_from
+        while start <= date_to:
+            end = min(start + timedelta(days=MAX_DAYS - 1), date_to)
+            params = {
+                "advertiser_id": account,
+                "report_type": "AUDIENCE",
+                "data_level": "AUCTION_CAMPAIGN",
+                "dimensions": json.dumps(["campaign_id", "stat_time_day", "country_code"]),
+                "metrics": json.dumps(GEO_METRICS),
+                "start_date": start.isoformat(),
+                "end_date": end.isoformat(),
+            }
+            for row in self._list("/report/integrated/get/", params):
+                d, m = row["dimensions"], row.get("metrics", {})
+                key = (
+                    date.fromisoformat(d["stat_time_day"][:10]),
+                    str(d["campaign_id"]),
+                    geo_code(d.get("country_code")) or "ZZ",
+                )
+                a = agg.setdefault(
+                    key, {"spend": None, "impressions": None, "clicks": None, "installs": None}
+                )
+                for out, v in (
+                    ("spend", num(m.get("spend"))),
+                    ("impressions", num(m.get("impressions"), int)),
+                    ("clicks", num(m.get("clicks"), int)),
+                    ("installs", num(m.get("app_install"))),
+                ):
+                    if v is not None:
+                        a[out] = (a[out] or 0) + v
+            start = end + timedelta(days=1)
+        for (d, camp, geo), a in agg.items():
+            yield GeoMetricRow(date=d, network="tiktok", campaign_ext_id=camp, geo=geo, currency=cur, **a)

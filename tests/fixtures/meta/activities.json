@@ -1,0 +1,11 @@
+{"data": [
+ {"event_time": "2026-12-10T08:15:00+0000", "event_type": "update_ad_set_budget", "translated_event_type": "Ad set budget updated",
+  "object_id": "as_1", "object_name": "Interest US BR", "object_type": "ADSET", "actor_id": "900001", "actor_name": "Tester A",
+  "extra_data": "{\"old_value\":5000,\"new_value\":6000,\"currency\":\"USD\",\"type\":\"daily_budget\"}"},
+ {"event_time": "2026-12-10T09:30:00+0000", "event_type": "update_ad_run_status", "translated_event_type": "Ad status updated",
+  "object_id": "ad_9", "object_name": "Old video", "object_type": "AD", "actor_id": "900002", "actor_name": "Tester B",
+  "extra_data": "{\"old_value\":\"Active\",\"new_value\":\"Paused\"}"},
+ {"event_time": "2026-12-09T07:00:00+0000", "event_type": "create_ad_set", "translated_event_type": "Ad set created",
+  "object_id": "as_3", "object_name": "LAL GB", "object_type": "ADSET", "actor_id": "900001", "actor_name": "Tester A",
+  "extra_data": "{}"}
+], "paging": {}}

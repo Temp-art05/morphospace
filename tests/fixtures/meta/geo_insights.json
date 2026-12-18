@@ -1,0 +1,12 @@
+{"data": [
+ {"campaign_id": "c_1", "country": "US", "date_start": "2026-12-09", "date_stop": "2026-12-09", "spend": "10.00", "impressions": "1000", "clicks": "20",
+  "actions": [{"action_type": "mobile_app_install", "value": "5"}, {"action_type": "omni_app_install", "value": "5"}],
+  "action_values": [{"action_type": "omni_purchase", "value": "2.50"}, {"action_type": "app_custom_event.fb_mobile_purchase", "value": "2.50"}]},
+ {"campaign_id": "c_1", "country": "BR", "date_start": "2026-12-09", "date_stop": "2026-12-09", "spend": "4.00", "impressions": "800", "clicks": "16",
+  "actions": [{"action_type": "mobile_app_install", "value": "4"}]},
+ {"campaign_id": "c_1", "country": "US", "date_start": "2026-12-10", "date_stop": "2026-12-10", "spend": "12.00", "impressions": "1100", "clicks": "22",
+  "actions": [{"action_type": "omni_app_install", "value": "6"}],
+  "action_values": [{"action_type": "omni_purchase", "value": "3.00"}]},
+ {"campaign_id": "c_2", "country": "VN", "date_start": "2026-12-11", "date_stop": "2026-12-11", "spend": "3.00", "impressions": "900", "clicks": "30",
+  "actions": [{"action_type": "mobile_app_install", "value": "9"}]}
+], "paging": {}}

@@ -1,0 +1,10 @@
+{"code": 200, "count": 4, "results": [
+  {"day": "2026-12-09", "campaign_id_external": "cmp_1", "campaign": "Camp 1", "creative_set_id": "cs_1", "creative_set": "Set 1",
+   "country": "us", "cost": "10.50", "impressions": "1000", "clicks": "20", "conversions": "5"},
+  {"day": "2026-12-09", "campaign_id_external": "cmp_1", "campaign": "Camp 1", "creative_set_id": "cs_3", "creative_set": "Set 3",
+   "country": "us", "cost": "2.50", "impressions": "300", "clicks": "6", "conversions": "1"},
+  {"day": "2026-12-09", "campaign_id_external": "cmp_1", "campaign": "Camp 1", "creative_set_id": "cs_1", "creative_set": "Set 1",
+   "country": "gb", "cost": "4", "impressions": "400", "clicks": "8", "conversions": "2"},
+  {"day": "2026-12-10", "campaign_id_external": "cmp_2", "campaign": "Camp 2", "creative_set_id": "cs_2", "creative_set": "Set 2",
+   "country": "jp", "cost": "6", "impressions": "500", "clicks": "9", "conversions": "3"}
+]}
