@@ -24,3 +24,7 @@ models_cache/
 
 # Cấu hình riêng từng máy
 morphospace.toml
+
+# Web
+web/node_modules/
+web/dist/

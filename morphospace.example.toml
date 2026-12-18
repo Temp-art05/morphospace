@@ -44,3 +44,22 @@ color_k = 5                # số màu chủ đạo
 kappa_threshold = 0.6      # trường tag có κ dưới ngưỡng bị bỏ
 kappa_min_n = 30           # n nhỏ hơn ⇒ chỉ ghi κ, không bỏ trường (tránh nhiễu mẫu nhỏ)
 sam_concepts = ["person", "face", "hand", "phone", "text", "button"]
+
+[space]                    # không gian + bản đồ (ms space build, ms serve)
+embed_space = "semantic"   # embedding dùng cho bản đồ: semantic (SigLIP 2) | visual (DINOv3) | multimodal
+segment = "full"
+pca_dim = 50               # giảm chiều embedding còn ~50 trước khi ghép trục và gom cụm
+method = "umap"            # umap | pacmap (cần `uv sync --extra space`) | pca
+n_neighbors = 15
+min_dist = 0.1
+seed = 42                  # cùng seed ⇒ cùng bản đồ
+min_cluster_size = 5       # cụm nhỏ nhất (HDBSCAN)
+knn_k = 10                 # số láng giềng khi đo mật độ
+axis_block_weight = 1.0    # 0 ⇒ bản đồ chỉ theo embedding; tăng ⇒ trục diễn giải kéo bản đồ nhiều hơn
+serve_host = "127.0.0.1"   # ms serve không có đăng nhập: giữ loopback
+serve_port = 8765
+web_dist = "web/dist"
+
+[space.axis_weights]       # trọng số từng trục (mặc định 1.0)
+# people = 1.5
+# pace = 0.5
