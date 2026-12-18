@@ -329,6 +329,46 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (model_run_id, design)
     );
     """,
+    # 10: nhân quả + đối chứng (P7): hiệu ứng DML, gợi ý cặp, cột cf_pair/experiment, kết quả, posterior
+    """
+    CREATE TABLE causal_effect (
+        model_run_id VARCHAR, genre VARCHAR, axis VARCHAR, metric VARCHAR, estimator VARCHAR,
+        theta DOUBLE, se DOUBLE, lo DOUBLE, hi DOUBLE, p_value DOUBLE, n INTEGER, n_clusters INTEGER,
+        d_sd DOUBLE, rv DOUBLE, status VARCHAR, note VARCHAR,
+        PRIMARY KEY (model_run_id, genre, axis)
+    );
+    CREATE TABLE causal_suggestion (
+        model_run_id VARCHAR, genre VARCHAR, axis VARCHAR, base_id VARCHAR, direction INTEGER,
+        delta DOUBLE, priority DOUBLE, rank INTEGER, reason VARCHAR,
+        PRIMARY KEY (model_run_id, genre, axis, base_id)
+    );
+    ALTER TABLE cf_pair ADD COLUMN status VARCHAR;
+    ALTER TABLE cf_pair ADD COLUMN editor VARCHAR;
+    ALTER TABLE cf_pair ADD COLUMN editor_version VARCHAR;
+    ALTER TABLE cf_pair ADD COLUMN concept VARCHAR;
+    ALTER TABLE cf_pair ADD COLUMN mask JSON;
+    ALTER TABLE cf_pair ADD COLUMN prompt VARCHAR;
+    ALTER TABLE cf_pair ADD COLUMN achieved_delta DOUBLE;
+    ALTER TABLE cf_pair ADD COLUMN leak_detail JSON;
+    ALTER TABLE cf_pair ADD COLUMN created_at TIMESTAMP DEFAULT now();
+    ALTER TABLE experiment ADD COLUMN genre VARCHAR;
+    ALTER TABLE experiment ADD COLUMN metric VARCHAR;
+    ALTER TABLE experiment ADD COLUMN delta DOUBLE;
+    ALTER TABLE experiment ADD COLUMN prior JSON;
+    ALTER TABLE experiment ADD COLUMN effect_run_id VARCHAR;
+    ALTER TABLE experiment ADD COLUMN exported_at TIMESTAMP;
+    ALTER TABLE experiment ADD COLUMN updated_at TIMESTAMP;
+    CREATE TABLE experiment_result (
+        experiment_id VARCHAR, arm VARCHAR, date DATE, impressions BIGINT, clicks BIGINT,
+        installs DOUBLE, spend DOUBLE, source_sha VARCHAR, imported_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (experiment_id, arm, date)
+    );
+    CREATE TABLE causal_posterior (
+        genre VARCHAR, axis VARCHAR, metric VARCHAR, mu DOUBLE, sd DOUBLE, prior_mu DOUBLE, prior_sd DOUBLE,
+        n_exp INTEGER, sources JSON, updated_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (genre, axis, metric)
+    );
+    """,
 ]
 
 

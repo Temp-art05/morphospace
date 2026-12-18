@@ -76,8 +76,10 @@ REGISTRY: dict[str, ModelSpec] = {
             "brand-attention", "saliency", "brand-attention", "unverified", False, 0.5,
             version="1", extra="perceive", stage="saliency",
         ),
+        # --- Sửa ảnh (P7): diffusers trên torch MPS ---
         ModelSpec(
-            "flux2-klein-4b", "edit", "black-forest-labs/FLUX.2-klein-4B", "Apache-2.0", True, 8.0, "mlx"
+            "flux2-klein-4b", "edit", "black-forest-labs/FLUX.2-klein-4B", "Apache-2.0", True, 8.0, "torch",
+            version="4b", extra="edit", stage="edit",
         ),
         # API (không tải về máy)
         ModelSpec(
@@ -89,10 +91,17 @@ REGISTRY: dict[str, ModelSpec] = {
             version="sonnet-5-5", extra="cloud", stage="tagger",
         ),
         ModelSpec(
-            "qwen-image-edit", "edit", "Qwen/Qwen-Image-Edit-2511", "Apache-2.0", True, 0, "api", False
+            "qwen-image-edit", "edit", "Qwen/Qwen-Image-Edit-2511", "Apache-2.0", True, 0, "api", False,
+            version="2511", extra="", stage="edit",
+        ),
+        ModelSpec(
+            "gemini-image", "edit", "gemini-2.5-flash-image", "API", True, 0, "api", local=False,
+            version="2.5-flash-image", extra="cloud", stage="edit",
         ),
         # Bị chặn: giữ trong bảng để guard báo lý do rõ ràng
-        ModelSpec("flux2-klein-9b", "edit", "black-forest-labs/FLUX.2-klein-9B", "FLUX-NC", False, 18),
+        ModelSpec(
+            "flux2-klein-9b", "edit", "black-forest-labs/FLUX.2-klein-9B", "FLUX-NC", False, 18, stage="edit"
+        ),
         ModelSpec("qwen-image-2.1", "edit", "Qwen/Qwen-Image-2.1", "qwen-research", False, 40),
         ModelSpec("tabpfn-2.6", "predict", "Prior-Labs/tabpfn_2_6", "NC", False, 0.1),
         ModelSpec("muq-mulan", "audio", "openmuq/muq-mulan-large", "CC-BY-NC-4.0", False, 2.5),
