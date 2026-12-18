@@ -45,6 +45,9 @@ READ_ONLY_POST: tuple[re.Pattern[str], ...] = (
     re.compile(r"^https://oauth2\.googleapis\.com/token$"),
     re.compile(r"^https://googleads\.googleapis\.com/v\d+/customers/\d+/googleAds:search(Stream)?$"),
     re.compile(r"^https://admob\.googleapis\.com/v1/accounts/[^/]+/(network|mediation)Report:generate$"),
+    # TikTok Commercial Content API (ad library đối thủ, P5): token client-credentials + truy vấn ad (chỉ đọc)
+    re.compile(r"^https://open\.tiktokapis\.com/v2/oauth/token/$"),
+    re.compile(r"^https://open\.tiktokapis\.com/v2/research/adlib/ad/query/$"),
 )
 
 

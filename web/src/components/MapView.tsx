@@ -217,6 +217,7 @@ export default function MapView({
           <div className="muted">
             Cụm {hovered.cluster == null || hovered.cluster < 0 ? "nhiễu" : hovered.cluster}
             {hovered.app_id ? ` · app ${hovered.app_id}` : ""}
+            {hovered.advertiser ? ` · đối thủ ${hovered.advertiser}` : ""}
           </div>
         </div>
       )}

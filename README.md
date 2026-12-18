@@ -207,6 +207,50 @@ uv run ms predict report                       # data/reports/predict-<run>.md +
   (pickle: như `data/space`, chỉ dùng kho của chính mình).
 - LightGBM trên macOS cần `brew install libomp`; thiếu thì `ms predict train` báo lỗi kèm gợi ý (không tự đổi backend).
 
+## Đối thủ
+
+Creative đối thủ vào cùng không gian với creative của mình (`source=competitor`), kèm nhãn **tuổi thọ** (quảng cáo chạy
+bao lâu) và mô hình phụ dự báo tuổi thọ. Chỉ **API chính thức + file xuất** bạn tự tải — không cào web (test quét mã chặn).
+
+```bash
+uv run ms competitor import diandian export.xlsx creatives/   # file xuất Diandian (cột tiếng Trung/Anh) + thư mục file
+uv run ms competitor import diandian export.csv creatives/ --map ext_id=素材编号 --window 2026-09-01..2026-11-30
+uv run ms competitor import vendor acme file.csv dir/ --map "ext_id=Creative ID" --map first_seen=Start
+uv run ms competitor pull meta_library                         # Meta Ad Library (EU); --dry-run, --since, --query page:<id>
+uv run ms competitor pull tiktok_ccapi                         # TikTok Commercial Content API
+uv run ms competitor pull google_tc --dry-run                  # Google Ads Transparency Center (BigQuery): chỉ ước lượng
+uv run ms competitor attach meta_library saved/                # gắn file bạn tự lưu: <ext_id>.<đuôi> hoặc CSV ext_id,file
+uv run ms perceive run && uv run ms space add                  # đưa creative đối thủ lên bản đồ
+uv run ms competitor longevity                                 # nhãn tuổi thọ + train mô hình (--no-train, --backend sklearn)
+uv run ms competitor report                                    # KM median theo nguồn, kiểm duyệt, C-index
+uv run ms competitor status
+```
+
+- **Key (`.env`):** `META_ADLIB_TOKEN` (tài khoản Meta đã xác minh danh tính), `TIKTOK_CCAPI_CLIENT_KEY` +
+  `TIKTOK_CCAPI_CLIENT_SECRET` (hồ sơ Commercial Content API được duyệt), `GOOGLE_CLOUD_PROJECT` + ADC
+  (`gcloud auth application-default login`, `uv sync --extra bq`). Thiếu key ⇒ lệnh thoát mã 2 kèm tên biến.
+  Id trang/advertiser/từ khoá đặt trong `[competitor.*]` của `morphospace.toml` (xem `morphospace.example.toml`).
+- **Giới hạn nguồn:** Meta Ad Library và TikTok chỉ công khai đủ quảng cáo thương mại chạy ở **EU**; Google TC có nhiều vùng
+  hơn. Cả ba đều lọc theo `[competitor] countries` (mặc định EU-27 + TR). Meta Ad Library
+  **không cấp file media** (chỉ trang snapshot; tải trang đó là cào web ⇒ không làm): lưu file thủ công rồi `attach`.
+  Google TC chỉ có thông tin + link (video là YouTube, không tải). TikTok tải video ngay khi API trả URL.
+  Diandian: không tải link trong file xuất, chỉ dùng file trong thư mục bạn đưa.
+- **Kéo tăng dần:** Meta/TikTok lọc theo ngày bắt đầu/đăng ⇒ mỗi lần kéo tự lùi khung về ngày bắt đầu sớm nhất của ad
+  còn chạy để cập nhật trạng thái; ad còn chạy không còn được trả về ⇒ đánh dấu đã dừng. Lần kéo đầu chỉ phủ
+  `window_days` (180): ad bắt đầu sớm hơn mà vẫn chạy thì kéo thêm với `--since`. Google TC: đổi danh sách
+  advertiser ⇒ lần kéo sau quét lại đủ `window_days` cho cả danh sách.
+- **Chi phí:** chỉ BigQuery tốn tiền — mỗi truy vấn dry-run trước, ghi vào ngân sách tháng (`[budget]`), quét quá
+  `max_bytes_per_query` (mặc định 20 GB) ⇒ từ chối. Meta/TikTok miễn phí.
+- **Tuổi thọ và kiểm duyệt:** khung quan sát mỗi nguồn = các lần kéo/nhập. Quảng cáo còn chạy lúc kéo (hoặc thấy trong 2
+  ngày cuối khung) là *kiểm duyệt phải* — chỉ biết "sống ít nhất N ngày". Quảng cáo bắt đầu trước khung mà nguồn biết ngày
+  bắt đầu thật ⇒ *left truncation* (chỉ tính từ lúc vào quan sát). File xuất cắt ở đầu khung (không biết ngày bắt đầu
+  thật) ⇒ giữ dòng nhưng **loại khỏi fit** (báo cáo ghi số dòng). Kaplan–Meier và C-index tự viết.
+- **Mô hình phụ:** hazard rời rạc (khoảng 7 ngày, horizon 90) bằng LightGBM/sklearn; điểm = số ngày sống kỳ vọng; chia
+  theo thời gian; so KM baseline (C = 0,5). Không dùng reach (đo cùng kỳ ⇒ rò nhãn). Nhãn tuổi thọ ghi `label` với
+  `rule_version='longevity-v1'`, `week` rỗng ⇒ không lẫn vào nhãn thắng của mình. Số quan sát, không phải nhân quả.
+- **Web:** bộ lọc Nguồn (Tất cả / Của mình / Đối thủ), tô màu theo Nguồn, khối Đối thủ (tuổi thọ trung vị, C-index), chi
+  tiết creative đối thủ (advertiser, ngày chạy, cờ kiểm duyệt bằng chữ, tuổi thọ dự báo).
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,

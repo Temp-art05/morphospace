@@ -1,0 +1,19 @@
+{
+  "data": {
+    "ads": [
+      {
+        "ad": {
+          "id": 7003,
+          "first_shown_date": 20261125,
+          "last_shown_date": 20261130,
+          "status": "inactive",
+          "videos": [{"url": "https://cdn.fake-tiktok.test/v/7003.mp4"}]
+        },
+        "advertiser": {"business_id": 8001, "business_name": "Fake Games Ltd"}
+      }
+    ],
+    "has_more": false,
+    "search_id": "SEARCH-FAKE-1"
+  },
+  "error": {"code": "ok", "message": "", "log_id": "LOG2"}
+}

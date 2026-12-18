@@ -185,9 +185,12 @@ def create_app(cfg, *, text_encoder=None) -> FastAPI:
             pts = _rows(
                 con.execute(
                     f"""SELECT p.creative_id AS id, p.x, p.y, p.cluster, p.density, c.kind, c.source,
-                    ca.app_id
+                    ca.app_id, cadv.advertiser
                 FROM space_point p JOIN creative c ON c.id = p.creative_id
                 LEFT JOIN ({CREATIVE_APP_SQL}) ca ON ca.creative_id = p.creative_id
+                LEFT JOIN (SELECT creative_id, min(advertiser) AS advertiser FROM competitor_ad
+                           WHERE creative_id IS NOT NULL GROUP BY creative_id) cadv
+                       ON cadv.creative_id = p.creative_id
                 WHERE p.space_id = ? ORDER BY p.creative_id""",
                     [sm["id"]],
                 )
@@ -304,9 +307,87 @@ def create_app(cfg, *, text_encoder=None) -> FastAPI:
                 )
             )
             out["point"] = pt[0] if pt else None
+            out["competitor"] = competitor_block(con, cid)
         out["thumb_url"] = f"/api/media/{cid}/thumb"
         out["proxy_url"] = f"/api/media/{cid}/proxy"
         return out
+
+    # ---- đối thủ (P5) ------------------------------------------------------------------------------------
+
+    def competitor_block(con, cid: str) -> list[dict]:
+        rows = _rows(
+            con.execute(
+                """
+                SELECT a.source, a.ext_id, a.advertiser, a.app_name, a.platform, a.ad_format, a.first_seen,
+                       a.last_seen, a.regions, a.media_ref, l.duration_days, l.event, l.left_censored,
+                       l.right_censored, l.start_known
+                FROM competitor_ad a
+                LEFT JOIN (SELECT * FROM competitor_longevity
+                           QUALIFY row_number() OVER (
+                               PARTITION BY source, ext_id ORDER BY created_at DESC) = 1) l
+                       ON l.source = a.source AND l.ext_id = a.ext_id
+                WHERE a.creative_id = ? ORDER BY a.first_seen NULLS LAST, a.source, a.ext_id
+                """,
+                [cid],
+            )
+        )
+        pred = con.execute(
+            "SELECT p.score FROM prediction p JOIN model_run m ON m.id = p.model_run_id "
+            "WHERE p.creative_id = ? AND p.context = 'longevity' ORDER BY m.created_at DESC LIMIT 1",
+            [cid],
+        ).fetchone()
+        for r in rows:
+            for k in ("first_seen", "last_seen"):
+                r[k] = str(r[k]) if r[k] is not None else None
+            r["predicted_days"] = float(pred[0]) if pred else None
+            r["horizon_days"] = cfg.competitor.longevity.horizon_days
+        return rows
+
+    @app.get("/api/competitor/summary")
+    def competitor_summary():
+        from morphospace.label import longevity as L
+
+        empty = {"sources": [], "model": None,
+                 "hint": "Chưa có creative đối thủ — chạy ms competitor import diandian …"}  # fmt: skip
+        with db() as con:
+            if con is None:
+                return empty
+            src = _rows(
+                con.execute(
+                    """
+                    SELECT a.source, count(*) AS n_ads, count(a.creative_id) AS with_file,
+                           any_value(o.window_start) AS window_start, any_value(o.window_end) AS window_end
+                    FROM competitor_ad a LEFT JOIN (
+                        SELECT source, min(window_start) AS window_start, max(window_end) AS window_end
+                        FROM competitor_observation GROUP BY source
+                    ) o ON o.source = a.source
+                    GROUP BY a.source ORDER BY a.source
+                    """
+                )
+            )
+            if not src:
+                return empty
+            for s_ in src:
+                fit = con.execute(
+                    "SELECT duration_days, event, entry_day FROM competitor_longevity "
+                    "WHERE source = ? AND start_known AND rule_version = ?",
+                    [s_["source"], cfg.competitor.longevity.rule_version],
+                ).df()
+                t, sv, _ = L.kaplan_meier(fit["duration_days"], fit["event"], fit["entry_day"])
+                s_["km_median_days"] = L.km_median(t, sv) if len(fit) else None
+                s_["n_longevity"] = len(fit)
+                for k in ("window_start", "window_end"):
+                    s_[k] = str(s_[k]) if s_[k] is not None else None
+            m = con.execute(
+                "SELECT id, metrics, created_at FROM model_run WHERE kind = 'longevity' "
+                "ORDER BY created_at DESC LIMIT 1"
+            ).fetchone()
+        model = None
+        if m:
+            met = json.loads(m[1])
+            model = {"run_id": m[0], "c_index": met.get("c_index"), "n_train": met.get("n_train"),
+                     "n_test": met.get("n_test"), "created_at": str(m[2])}  # fmt: skip
+        return {"sources": src, "model": model, "hint": None}
 
     # ---- địa hình dự báo (P4) -----------------------------------------------------------------------------
 

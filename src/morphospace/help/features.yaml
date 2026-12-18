@@ -360,3 +360,102 @@ features:
     next: competitor
     api: ["/api/terrain"]
     web: map
+  # ---- ⑤ Đối thủ (P5) ----
+  - id: competitor.pull
+    cycle_step: 5
+    title: Kéo quảng cáo đối thủ (API chính thức)
+    summary: >-
+      Lấy quảng cáo đối thủ từ Meta Ad Library, TikTok Commercial Content API hoặc Google Ads Transparency Center
+      (BigQuery). Chỉ phần quảng cáo công khai ở EU. Chạy lại chỉ kéo phần mới, không trùng. Meta không cấp file
+      creative (lưu tay rồi gắn bằng attach); Google chỉ có thông tin + link YouTube. BigQuery tính tiền: luôn ước
+      lượng trước và trừ vào ngân sách tháng; --dry-run chỉ ước lượng.
+    inputs: [key trong .env (META_ADLIB_TOKEN, TIKTOK_CCAPI_*, GOOGLE_CLOUD_PROJECT), id trang/advertiser trong cấu hình]
+    outputs: [quảng cáo đối thủ (ngày chạy đầu/cuối, vùng, advertiser), file creative khi nguồn có]
+    prev: label
+    next: dynamics
+    cli: ms competitor pull
+    web: null
+  - id: competitor.import
+    cycle_step: 5
+    title: Nhập file Diandian / nhà cung cấp
+    summary: >-
+      Nhập file xuất (Excel/CSV, cột tiếng Trung hoặc tiếng Anh) cùng thư mục creative bạn đã tải từ Diandian hay nhà
+      cung cấp khác. Dòng lỗi được báo theo số dòng; dòng thiếu file vẫn nhập thông tin. Không tải link nào trong
+      file. Quảng cáo bắt đầu đúng ngày đầu của file được đánh dấu "không rõ ngày bắt đầu".
+    inputs: [file xuất .xlsx/.csv, thư mục file creative]
+    outputs: [quảng cáo đối thủ + creative (nguồn competitor), khung quan sát của file]
+    prev: label
+    next: dynamics
+    cli: [ms competitor import diandian, ms competitor import vendor]
+    web: null
+  - id: competitor.attach
+    cycle_step: 5
+    title: Gắn file cho quảng cáo đối thủ
+    summary: >-
+      Gắn file creative bạn tự lưu (vd từ Meta Ad Library) cho quảng cáo đã có thông tin. Đặt tên file theo id
+      quảng cáo, hoặc để một CSV hai cột ext_id,file trong thư mục.
+    inputs: [thư mục file <id quảng cáo>.<đuôi> hoặc CSV ext_id,file]
+    outputs: [creative đối thủ gắn với quảng cáo]
+    prev: label
+    next: dynamics
+    cli: ms competitor attach
+    web: null
+  - id: competitor.longevity
+    cycle_step: 5
+    title: Tuổi thọ quảng cáo đối thủ
+    summary: >-
+      Đo mỗi quảng cáo đối thủ chạy được bao lâu — quảng cáo chạy lâu thường là quảng cáo hiệu quả. Xử lý đúng hai
+      trường hợp chưa biết hết: còn chạy lúc kéo dữ liệu, và đã chạy từ trước khi bắt đầu quan sát. Sau đó học dự
+      báo tuổi thọ từ định dạng, nền tảng, vùng, quy mô đối thủ và 9 trục creative, đo bằng C-index (0,5 = đoán mò).
+    inputs: [quảng cáo đối thủ (pull/import), 9 trục creative (ms space build, tuỳ chọn)]
+    outputs: [nhãn tuổi thọ (riêng, không lẫn nhãn thắng của mình), mô hình trong data/models/longevity, điểm dự báo]
+    prev: label
+    next: dynamics
+    cli: ms competitor longevity
+    web: null
+  - id: competitor.report
+    cycle_step: 5
+    title: Báo cáo tuổi thọ đối thủ
+    summary: >-
+      Bảng theo nguồn: số quảng cáo, đã dừng / còn chạy, thời gian sống trung vị, số dòng bị loại vì không rõ ngày
+      bắt đầu, và độ chính xác của mô hình dự báo. Là số quan sát, không phải nhân quả.
+    inputs: [nhãn tuổi thọ + một lần train]
+    outputs: [báo cáo text trên terminal]
+    prev: label
+    next: dynamics
+    cli: ms competitor report
+    web: null
+  - id: competitor.status
+    cycle_step: 5
+    title: Trạng thái dữ liệu đối thủ
+    summary: Số quảng cáo đối thủ theo nguồn, bao nhiêu có file creative, khung quan sát và lần kéo/nhập gần nhất.
+    inputs: [kho dữ liệu]
+    outputs: [bảng trạng thái]
+    prev: label
+    next: dynamics
+    cli: ms competitor status
+    web: null
+  - id: competitor.filter
+    cycle_step: 5
+    title: Lọc bản đồ theo nguồn
+    summary: >-
+      Chỉ hiện creative của mình, của đối thủ, hoặc tất cả trên bản đồ. Kết hợp với "Tô màu theo: Nguồn" để thấy
+      đối thủ đang chiếm vùng nào mà mình chưa có.
+    inputs: [bản đồ hiện hành, creative đối thủ đã nhận thức và đưa lên bản đồ (ms space add)]
+    outputs: [bản đồ đã lọc]
+    prev: label
+    next: dynamics
+    api: ["/api/points"]
+    web: map
+  - id: competitor.summary
+    cycle_step: 5
+    title: Tóm tắt đối thủ
+    summary: >-
+      Số quảng cáo đối thủ theo nguồn, bao nhiêu có file, thời gian sống trung vị (tính đúng cho quảng cáo còn chạy)
+      và độ chính xác mô hình tuổi thọ. Bấm một creative đối thủ để xem advertiser, ngày chạy và tuổi thọ dự báo.
+    inputs: [quảng cáo đối thủ, nhãn tuổi thọ (ms competitor longevity)]
+    outputs: [bảng tóm tắt trên trang bản đồ]
+    prev: label
+    next: dynamics
+    api: ["/api/competitor/summary"]
+    web: map

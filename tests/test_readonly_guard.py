@@ -15,6 +15,8 @@ WRITE_METHODS = {"post", "post_json", "patch", "put", "delete"}
 # (tệp tương đối từ src/morphospace, tên hàm bao quanh) được phép gọi POST — đều là POST *đọc* (OAuth,
 # search, report).
 ALLOWED_CALLS = {
+    ("ingest/competitor/tiktok_ccapi.py", "_token"),  # OAuth client-credentials (chỉ đọc)
+    ("ingest/competitor/tiktok_ccapi.py", "_query"),  # Commercial Content API: truy vấn thư viện (chỉ đọc)
     ("ingest/own/google_ads.py", "_token"),
     ("ingest/own/google_ads.py", "search"),
     ("ingest/revenue/admob.py", "_token"),
