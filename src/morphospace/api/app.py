@@ -577,6 +577,12 @@ def create_app(cfg, *, text_encoder=None) -> FastAPI:
             "reason": None,
         }
 
+    # ---- sinh thái creative (P13): chỉ đọc run mới nhất ------------------------------------------------
+
+    from morphospace.api import ecology as ecology_api
+
+    ecology_api.register(app, db, current_space, check_id)
+
     # ---- media ----------------------------------------------------------------------------------------
 
     def original(cid: str) -> Path:

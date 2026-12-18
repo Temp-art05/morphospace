@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { fetchCreative, type CompetitorAdInfo, type CreativeDetail, type TagEntry } from "../api";
+import {
+  ApiError,
+  fetchCreative,
+  fetchEcologyCreative,
+  type CompetitorAdInfo,
+  type CreativeDetail,
+  type DeathLabel,
+  type EcologyCreative,
+  type TagEntry,
+} from "../api";
 import InfoButton from "./InfoButton";
 
 interface Props {
@@ -89,6 +98,115 @@ function CompetitorBlock({ ads }: { ads: CompetitorAdInfo[] }) {
   );
 }
 
+const DEATH_LABEL: Record<DeathLabel, string> = {
+  wearout: "chạy lâu (nhàm)",
+  imitated: "bị nhái",
+  insufficient: "chưa đủ dữ liệu",
+  alive: "còn sống",
+};
+
+/** Khối sinh thái: độ đông đúc, nguyên nhân giảm hiệu quả (nhàm vs bị nhái). */
+function EcologyBlock({ id }: { id: string }) {
+  const [data, setData] = useState<EcologyCreative | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setData(null);
+    setMissing(false);
+    setError(null);
+    fetchEcologyCreative(id, ctrl.signal)
+      .then(setData)
+      .catch((e: Error) => {
+        if (e.name === "AbortError") return;
+        if (e instanceof ApiError && e.status === 404) setMissing(true);
+        else setError(e.message);
+      });
+    return () => ctrl.abort();
+  }, [id, attempt]);
+
+  const wear = data?.wear_part != null && Number.isFinite(data.wear_part) ? Math.max(0, data.wear_part) : null;
+  const comp = data?.comp_part != null && Number.isFinite(data.comp_part) ? Math.max(0, data.comp_part) : null;
+  const total = (wear ?? 0) + (comp ?? 0);
+  const wearPct = data?.wear_share != null ? data.wear_share : total > 0 ? (wear ?? 0) / total : null;
+  const showBar = wearPct != null && Number.isFinite(wearPct) && (wear != null || comp != null || data?.wear_share != null);
+  const w = showBar ? Math.min(100, Math.max(0, Math.round((wearPct as number) * 100))) : 0;
+
+  return (
+    <div className="eco-creative">
+      <h3>
+        Sinh thái <InfoButton id="ecology.diagnose" label="Độ đông đúc và nguyên nhân giảm hiệu quả" />
+      </h3>
+      {error ? (
+        <p className="error-text small">
+          Không tải được: {error}{" "}
+          <button type="button" onClick={() => setAttempt((a) => a + 1)}>
+            Thử lại
+          </button>
+        </p>
+      ) : missing ? (
+        <p className="muted small">Creative này chưa nằm trong phân tích sinh thái.</p>
+      ) : !data ? (
+        <p className="muted small">Đang tải…</p>
+      ) : data.reason ? (
+        <p className="muted small">{data.reason}</p>
+      ) : (
+        <>
+          {data.stale && <p className="dyn-stale small">Phân tích cũ hơn bản đồ hiện tại — chạy lại <code>ms ecology diagnose</code></p>}
+          <p className="small">
+            Độ đông đúc:{" "}
+            {data.crowding_pct != null && Number.isFinite(data.crowding_pct) ? (
+              <strong>đông hơn {Math.round(data.crowding_pct * 100)} % creative</strong>
+            ) : (
+              <span className="muted">—</span>
+            )}
+          </p>
+          <p className="small">
+            Tình trạng:{" "}
+            {data.death ? (
+              <span className={`dyn-badge${data.death === "imitated" || data.death === "wearout" ? " hot" : ""}`}>
+                {DEATH_LABEL[data.death] ?? data.death}
+              </span>
+            ) : (
+              <span className="muted">—</span>
+            )}
+            {data.n_weeks != null && <span className="muted"> · {data.n_weeks} tuần dữ liệu</span>}
+          </p>
+          {showBar && (
+            <div className="eco-decomp">
+              <div className="muted small">Hiệu quả giảm do:</div>
+              <div
+                className="eco-bar"
+                role="img"
+                aria-label={`Do chạy lâu ${w} %, do creative giống ${100 - w} %`}
+              >
+                <span className="eco-bar-wear" style={{ width: `${w}%` }} />
+                <span className="eco-bar-comp" style={{ width: `${100 - w}%` }} />
+              </div>
+              <div className="eco-bar-legend small">
+                <span>
+                  <i className="eco-dot eco-bar-wear" /> chạy lâu {w} %
+                </span>
+                <span>
+                  <i className="eco-dot eco-bar-comp" /> bị creative giống chen {100 - w} %
+                </span>
+              </div>
+              {data.share_lo != null && data.share_hi != null && (
+                <div className="muted small">
+                  Phần do chạy lâu nằm trong khoảng {Math.round(data.share_lo * 100)}–{Math.round(data.share_hi * 100)} %
+                </div>
+              )}
+            </div>
+          )}
+          {data.reason_text && <p className="muted small">{data.reason_text}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
 /** Chi tiết một creative: xem trước, tag, trục, số liệu, nút tìm giống. */
 export default function DetailPanel({ id, similarBusy, similarError, similarCount, onSimilar }: Props) {
   const [data, setData] = useState<CreativeDetail | null>(null);
@@ -167,6 +285,8 @@ export default function DetailPanel({ id, similarBusy, similarError, similarCoun
             )}
             {similarError && <span className="error-text small">{similarError}</span>}
           </div>
+
+          <EcologyBlock id={data.id} />
 
           <h3>Số liệu</h3>
           <table className="metrics">

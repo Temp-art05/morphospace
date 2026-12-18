@@ -1,14 +1,23 @@
 import { useEffect, useMemo, useRef } from "react";
 import type createScatterplot from "regl-scatterplot";
-import type { MapPoint, TerrainResponse } from "../api";
+import type { MapPoint } from "../api";
 
 type Scatterplot = ReturnType<typeof createScatterplot>;
+
+/** Lưới vẽ được: /api/terrain (điểm 0–1 + support) hoặc /api/ecology/terrain (giá trị bất kỳ, không support). */
+export interface TerrainGrid {
+  bbox: [number, number, number, number] | null;
+  cells: (number | null)[][];
+  support?: number[][];
+}
 
 interface Props {
   plot: Scatterplot | null;
   points: MapPoint[];
-  terrain: TerrainResponse | null;
+  terrain: TerrainGrid | null;
   visible: boolean;
+  /** true: kéo giãn min–max của lưới về 0–1 trước khi tô màu (khi giá trị không nằm sẵn trong 0–1). */
+  normalize?: boolean;
 }
 
 /** Thang màu kiểu viridis (thấp → cao). Dùng chung cho chú thích. */
@@ -37,7 +46,7 @@ function ramp(t: number): [number, number, number] {
 }
 
 /** Ảnh nhỏ cols×rows pixel, mỗi pixel là một ô lưới (hàng 0 = ymin). */
-function buildImage(t: TerrainResponse): HTMLCanvasElement | null {
+function buildImage(t: TerrainGrid, normalize: boolean): HTMLCanvasElement | null {
   const rows = t.cells.length;
   const cols = rows > 0 ? t.cells[0].length : 0;
   if (!t.bbox || rows === 0 || cols === 0) return null;
@@ -47,15 +56,31 @@ function buildImage(t: TerrainResponse): HTMLCanvasElement | null {
   const ctx = off.getContext("2d");
   if (!ctx) return null;
   const img = ctx.createImageData(cols, rows);
+  let lo = 0;
+  let span = 1;
+  if (normalize) {
+    let mn = Infinity;
+    let mx = -Infinity;
+    for (const row of t.cells)
+      for (const v of row ?? [])
+        if (v != null && Number.isFinite(v)) {
+          if (v < mn) mn = v;
+          if (v > mx) mx = v;
+        }
+    if (Number.isFinite(mn)) {
+      lo = mn;
+      span = mx - mn > 1e-12 ? mx - mn : 1;
+    }
+  }
   for (let gy = 0; gy < rows; gy++) {
     const row = t.cells[gy] ?? [];
-    const sup = t.support[gy] ?? [];
+    const sup = t.support?.[gy] ?? [];
     for (let gx = 0; gx < cols; gx++) {
       const s = row[gx];
       if (s == null || !Number.isFinite(s)) continue; // để trong suốt
       const w = sup[gx];
       const k = w == null || !Number.isFinite(w) ? 1 : Math.min(1, Math.max(0, w / SUPPORT_FULL));
-      const [r, g, b] = ramp(s);
+      const [r, g, b] = ramp(normalize ? (s - lo) / span : s);
       const o = (gy * cols + gx) * 4;
       img.data[o] = r;
       img.data[o + 1] = g;
@@ -87,9 +112,9 @@ function extremes(points: MapPoint[]) {
  * Lớp nền "Địa hình": canvas 2D nằm dưới canvas WebGL của scatter, vẽ lưới điểm dự báo.
  * Bám theo pan/zoom bằng cách suy phép affine (không xoay) từ vị trí màn hình của các điểm cực trị.
  */
-export default function TerrainLayer({ plot, points, terrain, visible }: Props) {
+export default function TerrainLayer({ plot, points, terrain, visible, normalize = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const image = useMemo(() => (terrain ? buildImage(terrain) : null), [terrain]);
+  const image = useMemo(() => (terrain ? buildImage(terrain, normalize) : null), [terrain, normalize]);
   const ext = useMemo(() => extremes(points), [points]);
 
   const stateRef = useRef({ plot, points, terrain, visible, image, ext });

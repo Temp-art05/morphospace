@@ -12,6 +12,7 @@ from morphospace.budget import month_spent
 from morphospace.decide.cli import ua_app
 from morphospace.disk import free_gb
 from morphospace.dynamics.cli import dynamics_app
+from morphospace.ecology.cli import ecology_app
 from morphospace.ingest.cli import ingest_app
 from morphospace.ingest.competitor.cli import competitor_app
 from morphospace.label.cli import label_app
@@ -34,6 +35,7 @@ app.add_typer(label_app, name="label")
 app.add_typer(predict_app, name="predict")
 app.add_typer(competitor_app, name="competitor")
 app.add_typer(dynamics_app, name="dynamics")
+app.add_typer(ecology_app, name="ecology")
 
 
 @app.command()

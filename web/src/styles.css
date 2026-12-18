@@ -789,3 +789,119 @@ h4 {
   border: 1px solid var(--hint-border);
   border-radius: 4px;
 }
+
+/* ---- sinh thái (P13) ---- */
+.eco-terrain-status {
+  top: auto;
+  bottom: 8px;
+}
+.eco-terrain-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 200px;
+  max-width: 100%;
+}
+.eco-terrain-box .terrain-legend {
+  width: auto;
+}
+.eco-mode {
+  display: flex;
+  gap: 4px;
+}
+.eco-week {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.eco-week input[type="range"] {
+  width: 100%;
+}
+.dyn-item.eco-cand,
+.dyn-item.eco-story {
+  cursor: default;
+}
+.eco-scenes {
+  list-style: none;
+  margin: 4px 0 2px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.eco-scene {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--code-bg);
+}
+.eco-scene-num {
+  font-size: 10px;
+  color: var(--muted);
+}
+.eco-branches {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.eco-report {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.eco-report summary {
+  cursor: pointer;
+}
+.eco-report-body {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 12px;
+  background: var(--code-bg);
+  padding: 8px;
+  border-radius: 6px;
+}
+.eco-creative h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.eco-creative p {
+  margin: 4px 0;
+}
+.eco-decomp {
+  margin: 6px 0;
+}
+.eco-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--code-bg);
+  margin: 3px 0;
+}
+.eco-bar-wear {
+  background: #f59e0b;
+}
+.eco-bar-comp {
+  background: var(--accent);
+}
+.eco-bar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.eco-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  margin-right: 2px;
+}

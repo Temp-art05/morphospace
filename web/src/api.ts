@@ -375,3 +375,184 @@ export function fetchDynamicsGenome(
   const qs = new URLSearchParams("app" in by ? { app: by.app } : { genre: by.genre });
   return getJson<GenomeResponse>(`/api/dynamics/genome?${qs.toString()}`, signal);
 }
+
+// --- Sinh thái creative (Phase 13) ---
+// Khi chưa có phân tích: items = [] và reason là câu tiếng Việt kèm lệnh `ms …` cần chạy.
+
+export interface EcologyParam {
+  name: string;
+  value: number;
+  lo: number | null;
+  hi: number | null;
+  truth: number | null; // chỉ có với dữ liệu mô phỏng
+}
+
+export interface EcologySummary {
+  run_id: string | null;
+  created_at: string | null;
+  as_of: string | null;
+  space_id: string | null;
+  stale: boolean;
+  metric: string | null;
+  sigma: number | null;
+  n_units: number | null;
+  n_creatives: number | null;
+  proxy_note: string | null;
+  warnings: string[] | null;
+  note: string | null;
+  items: EcologyParam[];
+  reason: string | null;
+}
+
+export type DeathLabel = "wearout" | "imitated" | "insufficient" | "alive";
+
+export interface EcologyCreativeWeek {
+  week: string;
+  fitted: number | null;
+  crowd_own: number | null;
+  crowd_comp: number | null;
+  freq_term: number | null;
+  age_term: number | null;
+}
+
+export interface EcologyCreative {
+  creative_id: string;
+  run_id: string | null;
+  as_of: string | null;
+  stale: boolean;
+  crowding: number | null;
+  crowding_pct: number | null; // 0–1
+  death: DeathLabel | null;
+  decline: number | null;
+  wear_part: number | null;
+  comp_part: number | null;
+  wear_share: number | null;
+  share_lo: number | null;
+  share_hi: number | null;
+  n_weeks: number | null;
+  reason_text: string | null;
+  items: EcologyCreativeWeek[];
+  reason: string | null;
+}
+
+export interface InvadeCandidate {
+  cand_key: string;
+  x: number;
+  y: number;
+  fitness: number;
+  lo: number | null;
+  hi: number | null;
+  baseline: number | null;
+  rank: number | null;
+}
+
+export interface MotifBranch {
+  motif: string;
+  cx: number | null;
+  cy: number | null;
+  density: number | null;
+  grad_norm: number | null;
+  curvature: number | null;
+  branching: boolean;
+}
+
+export interface InvadeEval {
+  spearman: number | null;
+  spearman_baseline: number | null;
+  precision_at_k: number | null;
+  precision_baseline: number | null;
+  k: number | null;
+  n: number | null;
+}
+
+export interface EcologyInvade {
+  run_id: string | null;
+  created_at: string | null;
+  near_creative_id: string | null;
+  geo: string | null;
+  week: string | null;
+  stale: boolean;
+  items: InvadeCandidate[];
+  branches: MotifBranch[] | null;
+  eval: InvadeEval | null;
+  note: string | null;
+  reason: string | null;
+}
+
+export interface GrammarScore {
+  model: "order" | "bag";
+  metric: string;
+  value: number | null;
+  lo: number | null;
+  hi: number | null;
+  n: number | null;
+}
+
+export interface Storyboard {
+  idx: number;
+  base_creative_id: string | null;
+  tokens: { token: string; label: string }[];
+  ops: string[];
+  grammar_score: number | null;
+  fitness: number | null;
+  lo: number | null;
+  hi: number | null;
+}
+
+export interface EcologyStoryboards {
+  run_id: string | null;
+  created_at: string | null;
+  better: boolean | null;
+  diff: number | null;
+  diff_lo: number | null;
+  diff_hi: number | null;
+  grammar: GrammarScore[] | null;
+  items: Storyboard[];
+  reason: string | null;
+}
+
+export interface EcologyTerrain {
+  run_id: string | null;
+  space_id: string | null;
+  stale: boolean;
+  weeks: string[] | null;
+  week: string | null;
+  grid: number | null;
+  bbox: [number, number, number, number] | null; // cùng hệ toạ độ với /api/points
+  cells: (number | null)[][] | null; // fitness, [gy][gx]
+  crowding: (number | null)[][] | null;
+  items: unknown[];
+  reason: string | null;
+}
+
+export interface EcologyReport {
+  run_id: string | null;
+  markdown: string | null;
+  items: unknown[];
+  reason: string | null;
+}
+
+export function fetchEcologySummary(signal?: AbortSignal): Promise<EcologySummary> {
+  return getJson<EcologySummary>("/api/ecology/summary", signal);
+}
+
+export function fetchEcologyCreative(id: string, signal?: AbortSignal): Promise<EcologyCreative> {
+  return getJson<EcologyCreative>(`/api/ecology/creative/${encodeURIComponent(id)}`, signal);
+}
+
+export function fetchEcologyInvade(signal?: AbortSignal): Promise<EcologyInvade> {
+  return getJson<EcologyInvade>("/api/ecology/invade", signal);
+}
+
+export function fetchEcologyStoryboards(signal?: AbortSignal): Promise<EcologyStoryboards> {
+  return getJson<EcologyStoryboards>("/api/ecology/storyboards", signal);
+}
+
+export function fetchEcologyTerrain(week: string | null, signal?: AbortSignal): Promise<EcologyTerrain> {
+  const qs = week ? `?${new URLSearchParams({ week }).toString()}` : "";
+  return getJson<EcologyTerrain>(`/api/ecology/terrain${qs}`, signal);
+}
+
+export function fetchEcologyReport(signal?: AbortSignal): Promise<EcologyReport> {
+  return getJson<EcologyReport>("/api/ecology/report", signal);
+}

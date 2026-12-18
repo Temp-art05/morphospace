@@ -116,6 +116,31 @@ genome_lambda = 10.0       # độ kéo hệ số của dòng app về dòng cha
 genome_prior_strength = 20.0  # số "nhãn ảo" của cha khi ước lượng tỉ lệ thắng theo cụm
 genome_ridge = 1.0         # ridge ở gốc
 
+[ecology]                  # sinh thái creative (ms ecology simulate|fit|diagnose|invade|grammar|identify|report)
+metric = "ipm"             # ipm | ctr — hiệu quả mỗi creative × geo × tuần
+kernel = "gaussian"        # hàm "giống nhau" theo khoảng cách trên bản đồ
+ard = false                # true ⇒ học 2 độ rộng σ riêng (khối embedding / khối 9 trục)
+pca_dim = 16               # số chiều PCA của embedding trước khi đo khoảng cách
+axes_weight = 1.0          # trọng số khối 9 trục khi ghép với embedding
+sigma_grid_n = 25          # số điểm lưới khi dò σ (rồi tinh chỉnh)
+ridge = 1e-6               # ridge nhỏ cho ổn định số (lớn ⇒ hệ số bị co về 0)
+n_boot = 200               # bootstrap theo creative cho khoảng tin cậy
+seed = 42
+min_impressions = 1000     # ô creative × geo × tuần ít lượt hiển thị hơn ⇒ bỏ
+min_weeks = 3              # ít tuần hơn ⇒ "chưa kết luận" khi chẩn đoán
+competitor_proxy = "days"  # days | reach — đo mật độ đối thủ bằng số ngày chạy trong tuần hay reach ước tính
+diagnose_share = 0.6       # một nguyên nhân chiếm ≥ 60 % phần giảm mới gắn nhãn
+diagnose_min_decline = 0.15  # giảm ít hơn (log) ⇒ "còn sống"
+grammar_order = 2          # n-gram tối đa của mô hình thứ tự cảnh
+grammar_addk = 0.5         # làm mượt tần suất
+grammar_codebook_k = 8     # số loại cảnh (KMeans trên embedding theo shot)
+grammar_cv_folds = 5
+n_mutations = 200          # số storyboard đột biến thử
+top_k = 10                 # số storyboard / giả thuyết in ra
+terrain_grid = 40          # lưới địa hình trên bản đồ (ô mỗi chiều)
+branch_density_pct = 0.9   # cụm phải đông hơn 90 % creative mới xét phân nhánh
+branch_grad_tol = 0.04     # |∇| / độ cong / σ dưới ngưỡng ⇒ coi như ở điểm kỳ dị
+
 [competitor]               # creative đối thủ (ms competitor …); key API ở .env: META_ADLIB_TOKEN, TIKTOK_CCAPI_*, GOOGLE_CLOUD_PROJECT
 countries = ["DE", "FR", "IT", "ES", "PL", "NL", "TR"]  # mặc định: EU-27 + TR (Ad Library chỉ công khai phần EU)
 window_days = 180          # lần kéo đầu lùi bao nhiêu ngày

@@ -20,10 +20,10 @@ def _pk(con, table: str) -> list[str]:
     return list(r[0])
 
 
-def test_empty_db_reaches_v8():
+def test_empty_db_reaches_latest():
     con = duckdb.connect(":memory:")
     db.migrate(con)
-    assert len(db.MIGRATIONS) == 8 and db.current_version(con) == 8
+    assert db.current_version(con) == len(db.MIGRATIONS) >= 8
     assert NEW <= _tables(con)
     assert _pk(con, "dyn_cluster_week") == ["model_run_id", "cluster", "week"]
     assert _pk(con, "dyn_region") == ["model_run_id", "cluster"]
@@ -39,6 +39,6 @@ def test_v7_with_data_upgrades_and_reruns(monkeypatch):
     monkeypatch.undo()
     db.migrate(con)
     db.migrate(con)
-    assert db.current_version(con) == 8
+    assert db.current_version(con) == len(db.MIGRATIONS)
     assert con.execute("SELECT id FROM model_run").fetchall() == [("r1",)]
     con.execute("INSERT INTO genome_node (model_run_id, node, depth) VALUES ('g', '*', 0)")

@@ -274,6 +274,61 @@ MIGRATIONS: list[str] = [
         shrink DOUBLE, coef JSON, cluster_prior JSON, PRIMARY KEY (model_run_id, node)
     );
     """,
+    # 9: sinh thái creative (P13): mật độ, tham số mô hình, đơn vị, chẩn đoán, xâm nhập, phân nhánh, ngữ pháp
+    """
+    CREATE TABLE eco_density (
+        model_run_id VARCHAR, geo VARCHAR, week DATE, creative_id VARCHAR,
+        owner VARCHAR CHECK (owner IN ('own', 'competitor')), n_raw DOUBLE, n_norm DOUBLE, proxy VARCHAR,
+        PRIMARY KEY (model_run_id, geo, week, creative_id)
+    );
+    CREATE TABLE eco_param (
+        model_run_id VARCHAR, name VARCHAR, value DOUBLE, lo DOUBLE, hi DOUBLE, truth DOUBLE,
+        PRIMARY KEY (model_run_id, name)
+    );
+    CREATE TABLE eco_unit (
+        model_run_id VARCHAR, creative_id VARCHAR, geo VARCHAR, week DATE, y DOUBLE, fitted DOUBLE,
+        r_hat DOUBLE, crowd_own DOUBLE, crowd_comp DOUBLE, freq_term DOUBLE, age_term DOUBLE, weight DOUBLE,
+        PRIMARY KEY (model_run_id, creative_id, geo, week)
+    );
+    CREATE TABLE eco_creative (
+        model_run_id VARCHAR, creative_id VARCHAR, as_of DATE, crowding DOUBLE, crowding_pct DOUBLE,
+        death VARCHAR CHECK (death IN ('wearout', 'imitated', 'insufficient', 'alive')),
+        decline DOUBLE, wear_part DOUBLE, comp_part DOUBLE, own_part DOUBLE, wear_share DOUBLE,
+        share_lo DOUBLE, share_hi DOUBLE, comp_share DOUBLE, comp_lo DOUBLE, comp_hi DOUBLE,
+        n_weeks INTEGER, reason VARCHAR,
+        PRIMARY KEY (model_run_id, creative_id)
+    );
+    CREATE TABLE eco_invasion (
+        model_run_id VARCHAR, cand_key VARCHAR, near_creative_id VARCHAR, geo VARCHAR, week DATE,
+        x DOUBLE, y DOUBLE, fitness DOUBLE, lo DOUBLE, hi DOUBLE, baseline DOUBLE, rank INTEGER,
+        PRIMARY KEY (model_run_id, cand_key, geo)
+    );
+    CREATE TABLE eco_branch (
+        model_run_id VARCHAR, motif INTEGER, cx DOUBLE, cy DOUBLE, density DOUBLE, density_pct DOUBLE,
+        grad_norm DOUBLE, curvature DOUBLE, branching BOOLEAN,
+        PRIMARY KEY (model_run_id, motif)
+    );
+    CREATE TABLE eco_grammar (
+        model_run_id VARCHAR, model VARCHAR CHECK (model IN ('order', 'bag')), metric VARCHAR,
+        value DOUBLE, lo DOUBLE, hi DOUBLE, n INTEGER,
+        PRIMARY KEY (model_run_id, model, metric)
+    );
+    CREATE TABLE eco_storyboard (
+        model_run_id VARCHAR, idx INTEGER, base_creative_id VARCHAR, tokens JSON, ops JSON,
+        grammar_score DOUBLE, fitness DOUBLE, lo DOUBLE, hi DOUBLE,
+        PRIMARY KEY (model_run_id, idx)
+    );
+    CREATE TABLE eco_terrain (
+        model_run_id VARCHAR, space_id VARCHAR, week DATE, gx INTEGER, gy INTEGER, x DOUBLE, y DOUBLE,
+        crowding DOUBLE, fitness DOUBLE,
+        PRIMARY KEY (model_run_id, week, gx, gy)
+    );
+    CREATE TABLE eco_identify (
+        model_run_id VARCHAR, design VARCHAR CHECK (design IN ('fe', 'iv')), estimate DOUBLE, se DOUBLE,
+        lo DOUBLE, hi DOUBLE, n INTEGER, diagnostics JSON,
+        PRIMARY KEY (model_run_id, design)
+    );
+    """,
 ]
 
 

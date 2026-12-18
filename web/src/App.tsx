@@ -13,6 +13,8 @@ import AxisFilters, { activeFilters } from "./components/AxisFilters";
 import ColorBy from "./components/ColorBy";
 import CompetitorSummaryBox from "./components/CompetitorSummary";
 import DynamicsPanel from "./components/DynamicsPanel";
+import EcologyPanel from "./components/EcologyPanel";
+import { EcoTerrainStatus, useEcoGrid, useEcoTerrain, type EcoMode } from "./components/EcoTerrain";
 import SourceFilter from "./components/SourceFilter";
 import DetailPanel from "./components/DetailPanel";
 import InfoButton from "./components/InfoButton";
@@ -42,6 +44,12 @@ export default function App() {
   const [terrain, setTerrain] = useState<TerrainResponse | null>(null);
   const [terrainError, setTerrainError] = useState<string | null>(null);
   const [showTerrain, setShowTerrain] = useState(false);
+
+  // Địa hình sinh thái (P13): tắt mặc định, chỉ tải khi bật.
+  const [showEco, setShowEco] = useState(false);
+  const [ecoMode, setEcoMode] = useState<EcoMode>("fitness");
+  const eco = useEcoTerrain(showEco, reload);
+  const ecoGrid = useEcoGrid(eco.data, ecoMode);
 
   // Địa hình dự báo: tải một lần (lỗi chỉ báo nhỏ, bản đồ vẫn dùng được).
   useEffect(() => {
@@ -187,6 +195,16 @@ export default function App() {
                 Địa hình
               </label>
               <InfoButton id="predict.terrain" label="Địa hình dự báo" />
+              <label className="toggle small">
+                <input
+                  type="checkbox"
+                  checked={showEco}
+                  onChange={(e) => setShowEco(e.target.checked)}
+                  aria-label="Bật/tắt lớp địa hình sinh thái theo tuần"
+                />
+                Sinh thái
+              </label>
+              <InfoButton id="ecology.terrain" label="Địa hình sinh thái theo tuần" />
             </span>
           </header>
           <div className="map-area">
@@ -197,7 +215,21 @@ export default function App() {
               onSelect={onSelect}
               terrain={terrain}
               showTerrain={showTerrain}
+              ecoTerrain={ecoGrid}
+              showEcoTerrain={showEco}
             />
+            {showEco && (
+              <EcoTerrainStatus
+                data={eco.data}
+                error={eco.error}
+                loading={eco.loading}
+                mode={ecoMode}
+                onMode={setEcoMode}
+                onWeek={eco.setWeek}
+                onRetry={eco.retry}
+                spaceId={data?.space?.id ?? null}
+              />
+            )}
             {showTerrain && (
               <div className="terrain-status small">
                 {terrainError ? (
@@ -280,6 +312,8 @@ export default function App() {
             selectedId={selectedId}
             onSelectCreative={onSelect}
           />
+
+          <EcologyPanel reload={reload} />
 
           <CompetitorSummaryBox reload={reload} />
 

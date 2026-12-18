@@ -504,3 +504,118 @@ features:
     cli: [ms dynamics genome fit, ms dynamics genome prior]
     api: ["/api/dynamics/genome"]
     web: null
+  - id: ecology.simulate
+    cycle_step: 6
+    title: Thị trường mô phỏng có đáp án
+    summary: >-
+      Sinh một thị trường giả (creative của mình, creative đối thủ, bản nhái, số liệu tuần theo geo, chuỗi cảnh) với
+      tham số thật đã biết: creative giống nhau chen nhau mạnh tới đâu, nhàm nhanh tới đâu, creative nào chết vì
+      nhàm, creative nào chết vì bị nhái. Dùng để kiểm mô hình sinh thái có tìm lại đúng đáp án không trước khi tin
+      nó trên dữ liệu thật. Chỉ ghi vào kho rỗng hoặc kho chỉ có dữ liệu mô phỏng.
+    inputs: [tên kịch bản (base, no_order, no_competition, branching), hạt ngẫu nhiên]
+    outputs: [creative + số liệu + đối thủ + shot mô phỏng trong kho, bản đồ sp-sim-*, model_run ecology_sim chứa đáp án]
+    prev: competitor
+    next: causal
+    cli: ms ecology simulate
+    web: null
+  - id: ecology.fit
+    cycle_step: 6
+    title: Mô hình sinh thái creative
+    summary: >-
+      Tách hiệu quả mỗi creative mỗi tuần ở mỗi geo thành: sức sống riêng của vị trí trên bản đồ, phần bị creative
+      giống của chính mình chen, phần bị creative giống của đối thủ chen, phần nhàm theo lượt hiển thị và theo tuổi.
+      "Giống" đo bằng khoảng cách trên bản đồ, độ rộng σ học từ dữ liệu. Mọi hệ số có khoảng tin cậy 95 % (bootstrap
+      theo creative). Là số quan sát, kết luận nhân quả phải qua A/B test.
+    inputs: [số liệu ngày (ms ingest), embedding + bản đồ (ms perceive run, ms space build), quảng cáo đối thủ (tuỳ chọn)]
+    outputs: [hệ số a_own, a_comp, w_freq, w_age, σ ± CI, mật độ theo tuần, địa hình theo tuần, model_run]
+    prev: competitor
+    next: causal
+    cli: ms ecology fit
+    api: ["/api/ecology/summary"]
+    web: map
+  - id: ecology.terrain
+    cycle_step: 6
+    title: Địa hình sinh thái theo tuần
+    summary: >-
+      Tô bản đồ theo tuần: vùng nào đang đông (nhiều creative giống nhau đang chạy, kể cả đối thủ) và vùng nào creative
+      mới đặt vào sẽ tăng trưởng tốt. Kéo thanh tuần để xem vùng đông dịch chuyển. Giá trị mỗi ô lấy từ creative gần
+      nhất trên bản đồ 2D nên chỉ là minh hoạ; số chính xác nằm ở bảng xâm nhập.
+    inputs: [lần khớp mô hình sinh thái (ms ecology fit), bản đồ hiện hành]
+    outputs: [lưới độ đông và độ thích nghi theo tuần trên bản đồ]
+    prev: competitor
+    next: causal
+    cli: ms ecology fit
+    api: ["/api/ecology/terrain"]
+    web: map
+  - id: ecology.diagnose
+    cycle_step: 6
+    title: Creative chết vì đâu
+    summary: >-
+      Với mỗi creative, so tuần đỉnh với tuần cuối: hiệu quả giảm bao nhiêu, phần nào do nhàm (chạy lâu), phần nào do
+      đối thủ giống chen (bị nhái), phần nào do creative của chính mình chen nhau. Chỉ gắn nhãn khi một nguyên nhân
+      chiếm ≥ 60 % và khoảng tin cậy đủ chắc; không thì ghi "chưa kết luận" và nói lý do. Chạy lâu ⇒ làm biến thể mới
+      cùng ý; bị nhái ⇒ đổi hướng sang vùng thưa hơn.
+    inputs: [lần khớp mô hình sinh thái (ms ecology fit)]
+    outputs: [nhãn chạy lâu / bị nhái / chưa kết luận / còn sống, phần giảm từng nguyên nhân ± CI, model_run]
+    prev: competitor
+    next: causal
+    cli: ms ecology diagnose
+    api: ["/api/ecology/creative/{creative_id}"]
+    web: map
+  - id: ecology.invade
+    cycle_step: 6
+    title: Chỗ trống để xâm nhập
+    summary: >-
+      Quanh một creative gốc, thử nhiều vị trí cho creative mới (gần gốc và ở giữa các cụm) và chấm độ thích nghi khi
+      xâm nhập: sức sống của vị trí trừ đi phần bị chen bởi mọi creative đang chạy ở tuần cuối, kèm khoảng tin cậy.
+      So với cách cũ (chỉ né vùng đông). Đánh dấu cụm đang ở "điểm phân nhánh": cụm đông mà không còn hướng nào tốt
+      hơn ngay cạnh, nên tách thành hai hướng khác hẳn thay vì làm thêm biến thể giống.
+    inputs: [lần khớp mô hình sinh thái (ms ecology fit), id creative gốc]
+    outputs: [ứng viên xếp hạng theo độ thích nghi ± CI vs baseline, cụm phân nhánh, hồi cứu Spearman/precision@k, model_run]
+    prev: competitor
+    next: causal
+    cli: ms ecology invade
+    api: ["/api/ecology/invade"]
+    web: map
+  - id: ecology.grammar
+    cycle_step: 6
+    title: Ngữ pháp cảnh và storyboard đột biến
+    summary: >-
+      Biến mỗi creative thành chuỗi cảnh (loại cảnh, có chữ/có lời, dài ngắn) rồi so hai mô hình: chỉ xem thành phần
+      cảnh, và xem cả thứ tự cảnh. Nếu mô hình thứ tự đoán tốt hơn rõ (khoảng tin cậy của chênh lệch trên 0) thì thứ
+      tự có ích. Sau đó thử đổi chỗ / thay hook / chèn cảnh chữ / bỏ cảnh trên creative tốt nhất và xếp storyboard
+      mới theo điểm ngữ pháp cộng độ thích nghi ở vị trí mới.
+    inputs: [shot + OCR + ASR + embedding theo shot (ms perceive run), lần khớp mô hình sinh thái]
+    outputs: [R² thứ tự vs túi cảnh ± CI, top storyboard đột biến kèm mô tả cảnh tiếng Việt, model_run]
+    prev: competitor
+    next: causal
+    cli: ms ecology grammar
+    api: ["/api/ecology/storyboards"]
+    web: map
+  - id: ecology.identify
+    cycle_step: 6
+    title: Nhận diện nhân quả cho việc bị chen
+    summary: >-
+      Hai cách kiểm hệ số "bị đối thủ giống chen" có phải nhân quả: so cùng creative, cùng tuần ở các geo có mật độ
+      đối thủ khác nhau; và dùng creative đối thủ mới ra ở geo khác làm biến công cụ (kèm kiểm công cụ yếu). Xuất cặp
+      giả thuyết A/B cho bước Nhân quả & thí nghiệm. Vẫn chỉ là bằng chứng phụ.
+    inputs: [lần khớp mô hình sinh thái (ms ecology fit), kết quả chẩn đoán]
+    outputs: [a_comp theo FE và IV ± CI, F giai đoạn 1, Hausman, giả thuyết A/B cho P7, model_run]
+    prev: competitor
+    next: causal
+    cli: ms ecology identify
+    web: null
+  - id: ecology.report
+    cycle_step: 6
+    title: Báo cáo sinh thái
+    summary: >-
+      Gom kết quả mới nhất thành một trang markdown: tham số ước lượng so với giá trị thật (khi là mô phỏng), ma trận
+      nhầm lẫn của chẩn đoán, thứ tự cảnh vs túi cảnh, xâm nhập vs baseline, nhận diện nhân quả, bảng giả thuyết
+      H1–H3 (p hiệu chỉnh Holm) và mã băm dữ liệu. Đánh dấu phần dựng trên lần khớp cũ. `--out FILE.md` ghi ra tệp.
+    inputs: [các lần chạy ms ecology …]
+    outputs: [báo cáo markdown (in ra hoặc --out FILE.md)]
+    prev: competitor
+    next: causal
+    cli: ms ecology report
+    api: ["/api/ecology/report"]
+    web: map
