@@ -207,6 +207,27 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (space_id, cluster)
     );
     """,
+    # 6: nhãn và dự báo (P4): cột tách của label, điểm dự báo, lưới địa hình trên bản đồ
+    """
+    ALTER TABLE label ADD COLUMN app_id VARCHAR;
+    ALTER TABLE label ADD COLUMN network VARCHAR;
+    ALTER TABLE label ADD COLUMN adset_ext_id VARCHAR;
+    ALTER TABLE label ADD COLUMN week DATE;
+    ALTER TABLE label ADD COLUMN value DOUBLE;
+    ALTER TABLE label ADD COLUMN spend DOUBLE;
+    ALTER TABLE label ADD COLUMN group_n INTEGER;
+    ALTER TABLE label ADD COLUMN p_value DOUBLE;
+    ALTER TABLE label ADD COLUMN team_rank DOUBLE;
+    ALTER TABLE label ADD COLUMN created_at TIMESTAMP DEFAULT now();
+    CREATE TABLE prediction (
+        model_run_id VARCHAR, creative_id VARCHAR, context VARCHAR, score DOUBLE,
+        created_at TIMESTAMP DEFAULT now(), PRIMARY KEY (model_run_id, creative_id, context)
+    );
+    CREATE TABLE terrain (
+        model_run_id VARCHAR, space_id VARCHAR, gx INTEGER, gy INTEGER, x DOUBLE, y DOUBLE,
+        score DOUBLE, support DOUBLE, PRIMARY KEY (model_run_id, space_id, gx, gy)
+    );
+    """,
 ]
 
 

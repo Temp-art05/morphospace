@@ -182,3 +182,52 @@ def test_help_and_axes_routes(client):
     assert client.get("/api/help/khong-co").status_code == 404
     ax = client.get("/api/axes").json()
     assert ax["version"] == "axes-v1" and len(ax["axes"]) == 9 and ax["axes"][0]["title"]
+
+
+# ---- P4: địa hình -------------------------------------------------------------------------------------
+
+
+def test_terrain_no_space(ms_root):
+    r = TestClient(create_app(ms_root)).get("/api/terrain")
+    assert r.status_code == 200 and r.json()["cells"] == [] and r.json()["reason"] == "no_space"
+
+
+def test_terrain_no_model(client):
+    body = client.get("/api/terrain").json()
+    assert body["cells"] == [] and body["reason"] == "no_model" and body["space_id"]
+
+
+def test_terrain_trained_but_not_scored(space_built):
+    cfg, con, _, _ = space_built
+    con.execute("INSERT INTO model_run (id, kind) VALUES ('pr-9', 'predict')")
+    con.close()
+    c = TestClient(create_app(cfg))
+    assert c.get("/api/terrain").json()["reason"] == "no_terrain"
+    assert c.get("/api/terrain", params={"run_id": "pr-9"}).json()["reason"] == "no_terrain"
+
+
+def test_terrain_bad_ids_422(client):
+    assert client.get("/api/terrain", params={"run_id": "../etc"}).status_code == 422
+    assert client.get("/api/terrain", params={"space_id": "x y"}).status_code == 422
+
+
+def test_terrain_with_data(space_built):
+    from morphospace.predict import terrain
+
+    cfg, con, fx, rep = space_built
+    for i, c in enumerate(fx.ids):
+        con.execute(
+            "INSERT INTO prediction (model_run_id, creative_id, context, score) VALUES ('pr-1', ?, '', ?)",
+            [c, float(i)],
+        )
+    con.execute("INSERT INTO model_run (id, kind) VALUES ('pr-1', 'predict')")
+    terrain.build_terrain(con, "pr-1", rep.space_id, grid=6)
+    con.close()
+    body = TestClient(create_app(cfg)).get("/api/terrain").json()
+    assert body["reason"] is None and body["run_id"] == "pr-1" and body["space_id"] == rep.space_id
+    assert body["grid"] == 6 and len(body["cells"]) == 6 and all(len(r) == 6 for r in body["cells"])
+    assert len(body["support"]) == 6 and len(body["bbox"]) == 4 and body["created_at"]
+    vals = [v for row in body["cells"] for v in row if v is not None]
+    assert vals and min(vals) >= 0 and max(vals) <= 1
+    other = TestClient(create_app(cfg)).get("/api/terrain", params={"run_id": "pr-zz"}).json()
+    assert other["reason"] == "no_model"

@@ -299,3 +299,64 @@ features:
     next: label
     api: ["/api/help", "/api/help/cycle", "/api/help/{id}"]
     web: null
+  # ---- ④ Nhãn & dự báo (P4) ----
+  - id: label.build
+    cycle_step: 4
+    title: Gắn nhãn thắng
+    summary: >-
+      So các creative chạy trong cùng adset cùng tuần: xếp hạng theo chỉ số chính của campaign (IPM, CPI hoặc ROAS D7),
+      creative top 20 % và vượt trung vị nhóm một cách chắc chắn (không do một ngày may mắn) được đánh dấu thắng.
+      Creative tiêu quá ít tiền bị bỏ qua (ngưỡng theo mạng). Đây là số quan sát, chỉ để xếp ưu tiên.
+    inputs: [số liệu theo ngày của creative (ms ingest …), cây campaign → adset → ad]
+    outputs: [nhãn rank_pct / thắng theo nhóm adset × tuần, model_run]
+    prev: space
+    next: competitor
+    cli: ms label build
+    web: null
+  - id: predict.train
+    cycle_step: 4
+    title: Học dự báo creative thắng
+    summary: >-
+      Học từ các tuần trước để đoán creative nào sẽ đứng đầu nhóm, rồi chấm thử trên các tuần sau (máy chưa được
+      thấy). Báo độ chính xác NDCG kèm khoảng tin cậy và so với xếp ngẫu nhiên / thứ tự của team. Đầu vào là hình
+      (embedding), 9 trục, dòng app, mạng và geo.
+    inputs: [nhãn (ms label build), embedding + 9 trục (ms space build)]
+    outputs: [mô hình trong data/models/predict, NDCG@k ± CI, lift, model_run]
+    prev: space
+    next: competitor
+    cli: ms predict train
+    web: null
+  - id: predict.score
+    cycle_step: 4
+    title: Chấm điểm creative
+    summary: Dùng mô hình đã học chấm điểm mọi creative (kể cả creative mới chưa chạy) và dựng lớp địa hình trên bản đồ.
+    inputs: [mô hình (ms predict train), creative có embedding / trục]
+    outputs: [điểm dự báo mỗi creative, lưới địa hình]
+    prev: space
+    next: competitor
+    cli: ms predict score
+    web: null
+  - id: predict.report
+    cycle_step: 4
+    title: Báo cáo dự báo
+    summary: >-
+      Ghi báo cáo Markdown + JSON: độ chính xác trên tuần test (± khoảng tin cậy), so với ngẫu nhiên / team, và trục
+      nào kéo điểm lên hay xuống. Nhắc rõ: tương quan quan sát, kết luận nhân quả phải qua A/B test của nền tảng.
+    inputs: [một lần train]
+    outputs: [data/reports/predict-<run>.md, data/reports/predict-<run>.json]
+    prev: space
+    next: competitor
+    cli: ms predict report
+    web: null
+  - id: predict.terrain
+    cycle_step: 4
+    title: Địa hình dự báo
+    summary: >-
+      Lớp nền trên bản đồ: vùng sáng là nơi mô hình đoán creative sẽ chạy tốt, vùng tối là kém; vùng mờ là ít creative
+      nên dự báo kém chắc. Dùng để chọn hướng làm creative mới, rồi kiểm bằng A/B test.
+    inputs: [điểm dự báo (ms predict score), bản đồ hiện hành]
+    outputs: [lưới điểm 0–1 + độ dày dữ liệu]
+    prev: space
+    next: competitor
+    api: ["/api/terrain"]
+    web: map

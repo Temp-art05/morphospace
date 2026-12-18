@@ -63,3 +63,34 @@ web_dist = "web/dist"
 [space.axis_weights]       # trọng số từng trục (mặc định 1.0)
 # people = 1.5
 # pace = 0.5
+
+[label]                    # label v1 (ms label build): nhóm adset × tuần ISO
+rule_version = "v1"
+default_min_spend = 20.0   # USD/tuần tối thiểu để creative được xếp hạng (mạng không có trong [label.min_spend])
+min_impressions = 1000     # IPM cần đủ lượt hiển thị
+min_group_size = 3         # nhóm ít creative đủ ngưỡng hơn ⇒ bỏ
+top_frac = 0.2             # thắng = top 20 % …
+alpha = 0.05               # … và vượt trung vị nhóm có ý nghĩa (bootstrap theo ngày)
+n_boot = 1000
+seed = 42
+
+[label.min_spend]          # ngưỡng spend theo mạng (USD/tuần)
+# tiktok = 50
+
+[label.metric_by_objective] # objective campaign (chữ thường) → ipm | cpi | roas_d7 (mặc định ipm)
+# app_installs = "cpi"
+# value = "roas_d7"        # không có revenue D7 ⇒ tự rơi về IPM
+
+[predict]                  # mô hình xếp hạng (ms predict train/score/report)
+backend = "lightgbm"       # lightgbm (lambdarank) | catboost (YetiRank, `uv sync --extra predict`) | sklearn (pointwise)
+pca_dim = 16               # số chiều embedding sau PCA
+test_frac = 0.3            # 30 % tuần cuối làm test (chia theo thời gian, không rò)
+ks = [3, 5, 10]            # NDCG@k
+n_boot = 1000              # bootstrap khoảng tin cậy (resample nhóm)
+seed = 42
+num_leaves = 15
+n_estimators = 200
+learning_rate = 0.05
+min_child_samples = 5
+terrain_grid = 48          # lưới địa hình trên bản đồ (ô mỗi cạnh)
+terrain_bandwidth = 0.0    # 0 ⇒ tự chọn (Scott)

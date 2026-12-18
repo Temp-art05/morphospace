@@ -3,9 +3,11 @@ import {
   fetchAxes,
   fetchPoints,
   fetchSimilar,
+  fetchTerrain,
   type AxisDef,
   type PointsResponse,
   type SearchResult,
+  type TerrainResponse,
 } from "./api";
 import AxisFilters, { activeFilters } from "./components/AxisFilters";
 import ColorBy from "./components/ColorBy";
@@ -13,6 +15,7 @@ import DetailPanel from "./components/DetailPanel";
 import InfoButton from "./components/InfoButton";
 import MapView from "./components/MapView";
 import SearchBox from "./components/SearchBox";
+import { TERRAIN_GRADIENT } from "./components/TerrainLayer";
 
 type Ranges = Record<string, [number, number]>;
 
@@ -30,6 +33,24 @@ export default function App() {
   const [highlight, setHighlight] = useState<{ source: "search" | "similar"; ids: string[] } | null>(null);
   const [similarBusy, setSimilarBusy] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
+
+  const [terrain, setTerrain] = useState<TerrainResponse | null>(null);
+  const [terrainError, setTerrainError] = useState<string | null>(null);
+  const [showTerrain, setShowTerrain] = useState(false);
+
+  // Địa hình dự báo: tải một lần (lỗi chỉ báo nhỏ, bản đồ vẫn dùng được).
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setTerrainError(null);
+    fetchTerrain(ctrl.signal)
+      .then((r) => setTerrain(r))
+      .catch((e: Error) => {
+        if (e.name === "AbortError") return;
+        setTerrain(null);
+        setTerrainError(e.message);
+      });
+    return () => ctrl.abort();
+  }, [reload]);
 
   // Trục: tải một lần (lỗi không chặn bản đồ).
   useEffect(() => {
@@ -94,6 +115,9 @@ export default function App() {
 
   const isEmpty = !loading && !error && data !== null && (data.space === null || data.points.length === 0);
   const hasFilters = filters.length > 0;
+  const terrainHasData = !!terrain && terrain.bbox !== null && terrain.cells.length > 0;
+  const terrainStale =
+    terrainHasData && !!data?.space && terrain?.space_id != null && terrain.space_id !== data.space.id;
 
   return (
     <div className="app">
@@ -128,9 +152,64 @@ export default function App() {
               </span>
             )}
             {loading && <span className="muted small">Đang tải…</span>}
+            <span className="panel-head-right">
+              <label className="toggle small">
+                <input
+                  type="checkbox"
+                  checked={showTerrain}
+                  onChange={(e) => setShowTerrain(e.target.checked)}
+                  aria-label="Bật/tắt lớp địa hình dự báo"
+                />
+                Địa hình
+              </label>
+              <InfoButton id="predict.terrain" label="Địa hình dự báo" />
+            </span>
           </header>
           <div className="map-area">
-            <MapView points={points} selectedId={selectedId} highlightIds={highlightIds} onSelect={onSelect} />
+            <MapView
+              points={points}
+              selectedId={selectedId}
+              highlightIds={highlightIds}
+              onSelect={onSelect}
+              terrain={terrain}
+              showTerrain={showTerrain}
+            />
+            {showTerrain && (
+              <div className="terrain-status small">
+                {terrainError ? (
+                  <span className="terrain-error" role="status">
+                    Không tải được địa hình: {terrainError}
+                  </span>
+                ) : terrain === null ? (
+                  <span className="muted">Đang tải địa hình…</span>
+                ) : !terrainHasData ? (
+                  <span className="muted">
+                    {terrain.reason === "no_space" ? (
+                      "Chưa có bản đồ"
+                    ) : terrain.reason === "no_terrain" ? (
+                      <>
+                        Đã có mô hình nhưng chưa chấm điểm cho bản đồ này, chạy <code>ms predict score</code>
+                      </>
+                    ) : (
+                      <>
+                        Chưa có mô hình dự báo, chạy <code>ms predict train</code>
+                      </>
+                    )}
+                  </span>
+                ) : (
+                  <div className="terrain-legend" aria-label="Chú thích địa hình: điểm dự báo thấp đến cao">
+                    <div className="legend-label">Điểm dự báo</div>
+                    <div className="legend-ramp" style={{ background: TERRAIN_GRADIENT }} />
+                    <div className="legend-range">
+                      <span>thấp</span>
+                      <span>cao</span>
+                    </div>
+                    <div className="muted">Vùng mờ = ít dữ liệu</div>
+                    {terrainStale && <div className="terrain-error">Địa hình dựng cho bản đồ khác; chạy lại dự báo.</div>}
+                  </div>
+                )}
+              </div>
+            )}
             {isEmpty && (
               <div className="map-overlay">
                 {hasFilters && data?.space ? (

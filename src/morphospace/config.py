@@ -82,6 +82,97 @@ class Space:
     web_dist: str = "web/dist"  # tương đối gốc repo
 
 
+class ConfigError(ValueError):
+    """Giá trị cấu hình sai (nói rõ khoá nào)."""
+
+
+LABEL_METRICS = ("ipm", "cpi", "roas_d7")
+PREDICT_BACKENDS = ("lightgbm", "catboost", "sklearn")
+
+
+@dataclass(frozen=True)
+class Label:
+    """Label v1 (P4, D-4); đọc `[label]`, `[label.min_spend]`, `[label.metric_by_objective]` trong toml."""
+
+    rule_version: str = "v1"
+    min_spend: dict[str, float] = field(default_factory=dict)  # network → USD/tuần; thiếu ⇒ default_min_spend
+    default_min_spend: float = 20.0
+    min_impressions: int = 1000  # IPM cần mẫu số đủ
+    min_group_size: int = 3  # nhóm adset × tuần ít creative đủ ngưỡng hơn ⇒ bỏ
+    top_frac: float = 0.2
+    alpha: float = 0.05  # mức ý nghĩa của bootstrap "vượt trung vị nhóm"
+    n_boot: int = 1000
+    seed: int = 42
+    # objective campaign (chữ thường) → ipm | cpi | roas_d7
+    metric_by_objective: dict[str, str] = field(default_factory=dict)
+
+    def spend_threshold(self, network: str) -> float:
+        return float(self.min_spend.get(network, self.default_min_spend))
+
+
+@dataclass(frozen=True)
+class Predict:
+    """Mô hình xếp hạng (P4); đọc `[predict]` trong toml."""
+
+    backend: str = "lightgbm"  # lightgbm | catboost (extra predict) | sklearn (pointwise, dự phòng)
+    pca_dim: int = 16
+    test_frac: float = 0.3  # tỉ lệ tuần cuối làm test
+    ks: tuple[int, ...] = (3, 5, 10)
+    n_boot: int = 1000
+    seed: int = 42
+    num_leaves: int = 15
+    n_estimators: int = 200
+    learning_rate: float = 0.05
+    min_child_samples: int = 5
+    terrain_grid: int = 48
+    terrain_bandwidth: float = 0.0  # 0 ⇒ tự chọn (Scott)
+
+
+def _label(raw: dict) -> Label:
+    kw: dict = {}
+    for k, default in vars(Label()).items():
+        if k not in raw:
+            continue
+        v = raw[k]
+        if k == "min_spend":
+            kw[k] = {str(n): float(x) for n, x in v.items()}
+        elif k == "metric_by_objective":
+            kw[k] = {str(o).lower(): str(m).lower() for o, m in v.items()}
+        else:
+            kw[k] = type(default)(v)
+    lab = Label(**kw)
+    if not 0 < lab.top_frac < 1:
+        raise ConfigError(f"[label] top_frac phải trong (0, 1), nhận {lab.top_frac}")
+    if not 0 < lab.alpha < 1:
+        raise ConfigError(f"[label] alpha phải trong (0, 1), nhận {lab.alpha}")
+    if lab.min_group_size < 2 or lab.n_boot < 1:
+        raise ConfigError("[label] min_group_size phải ≥ 2 và n_boot ≥ 1")
+    bad = {m for m in lab.metric_by_objective.values() if m not in LABEL_METRICS}
+    if bad:
+        ok = ", ".join(LABEL_METRICS)
+        raise ConfigError(f"[label.metric_by_objective] chỉ nhận {ok}, nhận {sorted(bad)}")
+    return lab
+
+
+def _predict(raw: dict) -> Predict:
+    kw: dict = {}
+    for k, default in vars(Predict()).items():
+        v = os.environ.get(f"MS_PREDICT_{k.upper()}") if not isinstance(default, tuple) else None
+        if v is None:
+            v = raw.get(k)
+        if v is None:
+            continue
+        kw[k] = tuple(int(x) for x in v) if isinstance(default, tuple) else type(default)(v)
+    p = Predict(**kw)
+    if p.backend not in PREDICT_BACKENDS:
+        raise ConfigError(f"[predict] backend phải là {' | '.join(PREDICT_BACKENDS)}, nhận {p.backend!r}")
+    if not 0 < p.test_frac < 1:
+        raise ConfigError(f"[predict] test_frac phải trong (0, 1), nhận {p.test_frac}")
+    if not p.ks or min(p.ks) < 1 or p.pca_dim < 1 or p.terrain_grid < 2:
+        raise ConfigError("[predict] ks phải ≥ 1, pca_dim ≥ 1, terrain_grid ≥ 2")
+    return p
+
+
 def _space(raw: dict) -> Space:
     kw = {}
     for k, default in vars(Space()).items():
@@ -125,6 +216,8 @@ class Config:
     decide: Decide = field(default_factory=Decide)
     perceive: Perceive = field(default_factory=Perceive)
     space: Space = field(default_factory=Space)
+    label: Label = field(default_factory=Label)
+    predict: Predict = field(default_factory=Predict)
 
     @property
     def db_path(self) -> Path:
@@ -187,4 +280,6 @@ def load(root: Path | None = None) -> Config:
         decide=_decide(raw.get("decide", {})),
         perceive=_perceive(raw.get("perceive", {})),
         space=_space(raw.get("space", {})),
+        label=_label(raw.get("label", {})),
+        predict=_predict(raw.get("predict", {})),
     )

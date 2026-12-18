@@ -239,3 +239,18 @@ export function fetchCycle(): Promise<CycleResponse> {
   }
   return cycleCache;
 }
+
+export interface TerrainResponse {
+  space_id: string | null;
+  run_id: string | null;
+  grid: number;
+  bbox: [number, number, number, number] | null; // [xmin, ymin, xmax, ymax], cùng hệ toạ độ x/y với /api/points
+  cells: (number | null)[][]; // cells[gy][gx], điểm số 0–1; gy=0 là hàng ymin; [] khi chưa có dữ liệu
+  support: number[][]; // cùng hình dạng; tổng trọng số kernel (thấp ⇒ vẽ mờ)
+  created_at: string | null;
+  reason: null | "no_model" | "no_terrain" | "no_space";
+}
+
+export function fetchTerrain(signal?: AbortSignal): Promise<TerrainResponse> {
+  return getJson<TerrainResponse>("/api/terrain", signal);
+}
