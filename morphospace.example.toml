@@ -1,0 +1,8 @@
+# Chép thành morphospace.toml rồi sửa.
+[store]
+data_dir = "data"          # có thể trỏ ra ổ ngoài
+# models_cache = "/Volumes/X/morphospace-models"
+min_free_gb = 15           # dưới ngưỡng thì mọi lệnh tải dừng lại
+
+[budget]
+monthly_usd = 50           # trần chi phí API mỗi tháng

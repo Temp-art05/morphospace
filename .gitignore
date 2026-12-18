@@ -1,0 +1,26 @@
+# Plan làm việc: không commit
+docs/plans/
+
+# Dữ liệu và bí mật
+data/
+.env
+*.env
+secrets/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Model cache, notebook checkpoint
+models_cache/
+.ipynb_checkpoints/
+.DS_Store
+
+# Cấu hình riêng từng máy
+morphospace.toml

@@ -1,0 +1,110 @@
+"""Kho quan hệ (DuckDB) với migration đánh số.
+
+Thêm migration: nối một chuỗi SQL mới vào MIGRATIONS. Không sửa migration đã phát hành.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import duckdb
+
+MIGRATIONS: list[str] = [
+    # 1: schema lõi (plan mục 4)
+    """
+    CREATE TABLE app (
+        id VARCHAR PRIMARY KEY, name VARCHAR, store_id VARCHAR, platform VARCHAR,
+        category VARCHAR, genre_path VARCHAR
+    );
+    CREATE TABLE ad_entity (
+        network VARCHAR, kind VARCHAR, ext_id VARCHAR, parent_ext_id VARCHAR, app_id VARCHAR,
+        name VARCHAR, status VARCHAR, objective VARCHAR, raw JSON,
+        first_seen TIMESTAMP DEFAULT now(), last_seen TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (network, kind, ext_id)
+    );
+    CREATE TABLE creative (
+        id VARCHAR PRIMARY KEY, kind VARCHAR NOT NULL, mime VARCHAR, bytes BIGINT,
+        width INTEGER, height INTEGER, duration_s DOUBLE,
+        source VARCHAR NOT NULL, parent_id VARCHAR, lineage JSON,
+        created_at TIMESTAMP DEFAULT now()
+    );
+    CREATE TABLE asset_link (
+        network VARCHAR, ext_asset_id VARCHAR, creative_id VARCHAR, ad_ext_id VARCHAR,
+        PRIMARY KEY (network, ext_asset_id, ad_ext_id)
+    );
+    CREATE TABLE metric_daily (
+        date DATE, network VARCHAR, ad_ext_id VARCHAR, creative_id VARCHAR, geo VARCHAR,
+        spend DOUBLE, impressions BIGINT, clicks BIGINT, installs DOUBLE,
+        video_p25 BIGINT, video_p50 BIGINT, video_p75 BIGINT, video_p100 BIGINT, hold_2s BIGINT,
+        revenue_d0 DOUBLE, revenue_d7 DOUBLE, extra JSON,
+        PRIMARY KEY (date, network, ad_ext_id, geo)
+    );
+    CREATE TABLE tag (
+        creative_id VARCHAR, field VARCHAR, value VARCHAR, confidence DOUBLE,
+        source VARCHAR NOT NULL CHECK (source IN ('declared', 'inferred')),
+        model VARCHAR, model_version VARCHAR, segment VARCHAR DEFAULT 'full',
+        created_at TIMESTAMP DEFAULT now()
+    );
+    CREATE TABLE axis_value (
+        creative_id VARCHAR, axis VARCHAR, value DOUBLE, formula_version VARCHAR,
+        PRIMARY KEY (creative_id, axis, formula_version)
+    );
+    CREATE TABLE label (
+        creative_id VARCHAR, context VARCHAR, metric VARCHAR, rank_pct DOUBLE, is_win BOOLEAN,
+        rule_version VARCHAR, PRIMARY KEY (creative_id, context, metric, rule_version)
+    );
+    CREATE TABLE competitor_ad (
+        source VARCHAR, ext_id VARCHAR, advertiser VARCHAR, app_store_id VARCHAR, creative_id VARCHAR,
+        first_seen DATE, last_seen DATE, regions VARCHAR[], est_reach DOUBLE, raw JSON,
+        PRIMARY KEY (source, ext_id)
+    );
+    CREATE TABLE experiment (
+        id VARCHAR PRIMARY KEY, network VARCHAR, type VARCHAR, hypothesis VARCHAR, axis VARCHAR,
+        arms JSON, status VARCHAR, result JSON, created_at TIMESTAMP DEFAULT now()
+    );
+    CREATE TABLE cf_pair (
+        base_id VARCHAR, edited_id VARCHAR, axis VARCHAR, delta VARCHAR, leak_score DOUBLE,
+        experiment_id VARCHAR, PRIMARY KEY (base_id, edited_id)
+    );
+    CREATE TABLE candidate (
+        id VARCHAR PRIMARY KEY, region_id VARCHAR, brief VARCHAR, prompt VARCHAR, creative_id VARCHAR,
+        predicted_score DOUBLE, status VARCHAR, created_at TIMESTAMP DEFAULT now()
+    );
+    CREATE TABLE model_run (
+        id VARCHAR PRIMARY KEY, kind VARCHAR, params JSON, metrics JSON, data_snapshot VARCHAR,
+        created_at TIMESTAMP DEFAULT now()
+    );
+    CREATE TABLE api_cost (
+        ts TIMESTAMP DEFAULT now(), provider VARCHAR, model VARCHAR, purpose VARCHAR,
+        usd DOUBLE NOT NULL, units JSON
+    );
+    """,
+]
+
+
+def connect(path: Path | str) -> duckdb.DuckDBPyConnection:
+    if str(path) != ":memory:":
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+    con = duckdb.connect(str(path))
+    migrate(con)
+    return con
+
+
+def current_version(con: duckdb.DuckDBPyConnection) -> int:
+    con.execute("CREATE TABLE IF NOT EXISTS schema_version (version INTEGER)")
+    row = con.execute("SELECT max(version) FROM schema_version").fetchone()
+    return row[0] or 0
+
+
+def migrate(con: duckdb.DuckDBPyConnection) -> int:
+    v = current_version(con)
+    for i, sql in enumerate(MIGRATIONS[v:], start=v + 1):
+        con.execute("BEGIN")
+        try:
+            con.execute(sql)
+            con.execute("INSERT INTO schema_version VALUES (?)", [i])
+            con.execute("COMMIT")
+        except Exception:
+            con.execute("ROLLBACK")
+            raise
+    return len(MIGRATIONS)
