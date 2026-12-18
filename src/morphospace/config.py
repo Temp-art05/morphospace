@@ -27,6 +27,36 @@ class Ingest:
 
 
 @dataclass(frozen=True)
+class Decide:
+    """Ngưỡng giai đoạn/gợi ý (mặc định D-9, tham khảo UAtlas); đọc `[decide]` trong toml."""
+
+    test_budget_cpi_multiple: float = 8  # test xong khi đã tiêu ≈ 8 × CPI mục tiêu
+    learning_results_7d: int = 50  # < 50 kết quả/7 ngày ⇒ còn learning
+    learning_window_days: int = 7
+    budget_step_pct: float = 20  # đổi budget tối đa ±20 %/bước
+    budget_min_gap_days: int = 3  # cách nhau ≥ 3 ngày
+    test_max_age_days: int = 7  # campaign ≤ 7 ngày tuổi ⇒ test
+    fatigue_cpi_ratio: float = 1.3  # CPI 7 ngày ≥ 1.3 × 7 ngày trước ⇒ mỏi
+    fatigue_min_results: int = 20
+    stopped_zero_spend_days: int = 3
+    imps_per_user_d7: dict[str, float] = field(
+        default_factory=lambda: {"*": 30.0}
+    )  # geo → lượt hiển thị/người/7 ngày
+    target_cpi: dict[str, float] = field(default_factory=dict)  # app → USD
+
+
+def _decide(raw: dict) -> Decide:
+    d = Decide()
+    kw = {}
+    for k, default in vars(d).items():
+        if k not in raw:
+            continue
+        v = raw[k]
+        kw[k] = {str(g): float(x) for g, x in v.items()} if isinstance(default, dict) else type(default)(v)
+    return Decide(**kw)
+
+
+@dataclass(frozen=True)
 class Config:
     root: Path
     data_dir: Path
@@ -34,6 +64,7 @@ class Config:
     min_free_gb: float = 15.0
     budget: Budget = field(default_factory=Budget)
     ingest: Ingest = field(default_factory=Ingest)
+    decide: Decide = field(default_factory=Decide)
 
     @property
     def db_path(self) -> Path:
@@ -93,4 +124,5 @@ def load(root: Path | None = None) -> Config:
         min_free_gb=min_free,
         budget=budget,
         ingest=ingest,
+        decide=_decide(raw.get("decide", {})),
     )

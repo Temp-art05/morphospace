@@ -111,6 +111,40 @@ MIGRATIONS: list[str] = [
         run_at TIMESTAMP DEFAULT now(), network VARCHAR, stream VARCHAR, ref VARCHAR, message VARCHAR
     );
     """,
+    # 3: cấu hình campaign + log thay đổi + số theo geo + revenue không MMP (P10)
+    """
+    CREATE TABLE config_snapshot (
+        date DATE, network VARCHAR, level VARCHAR CHECK (level IN ('campaign', 'adset', 'ad')), ext_id
+        VARCHAR,
+        account_id VARCHAR, parent_ext_id VARCHAR, app_id VARCHAR, currency VARCHAR,
+        budget DOUBLE, budget_type VARCHAR, bid_strategy VARCHAR, bid_amount DOUBLE, optimization_goal
+        VARCHAR,
+        geos VARCHAR[], audience_type VARCHAR, placements VARCHAR[], schedule JSON, status VARCHAR,
+        learning_status VARCHAR, stage VARCHAR, raw JSON, taken_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (date, network, level, ext_id)
+    );
+    CREATE TABLE change_event (
+        event_key VARCHAR PRIMARY KEY, network VARCHAR, level VARCHAR, ext_id VARCHAR, event_time TIMESTAMP,
+        actor VARCHAR, type VARCHAR, field VARCHAR, old VARCHAR, new VARCHAR,
+        source VARCHAR CHECK (source IN ('api', 'diff')), raw JSON
+    );
+    CREATE TABLE campaign_geo_daily (
+        date DATE, network VARCHAR, campaign_ext_id VARCHAR, geo VARCHAR,
+        spend DOUBLE, impressions BIGINT, clicks BIGINT, installs DOUBLE, conversion_value DOUBLE,
+        currency VARCHAR, extra JSON,
+        PRIMARY KEY (date, network, campaign_ext_id, geo)
+    );
+    CREATE TABLE revenue_daily (
+        date DATE, app_id VARCHAR, geo VARCHAR,
+        source VARCHAR CHECK (source IN ('admob', 'platform', 'skan', 'firebase', 'manual')),
+        network VARCHAR DEFAULT '', campaign_ext_id VARCHAR DEFAULT '',
+        revenue_usd DOUBLE, impressions BIGINT, ad_requests BIGINT, matched BIGINT, extra JSON,
+        PRIMARY KEY (date, app_id, geo, source, network, campaign_ext_id)
+    );
+    CREATE TABLE fx_rate (date DATE, currency VARCHAR, usd DOUBLE, PRIMARY KEY (date, currency));
+    CREATE TABLE app_alias (source VARCHAR, ext_app_id VARCHAR, app_id VARCHAR, PRIMARY KEY (source,
+    ext_app_id));
+    """,
 ]
 
 
