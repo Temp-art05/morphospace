@@ -186,6 +186,83 @@ def _dynamics(raw: dict) -> Dynamics:
     return d
 
 
+ECOLOGY_METRICS = ("ipm", "ctr")
+ECOLOGY_KERNELS = ("gaussian",)
+ECOLOGY_PROXIES = ("days", "reach")
+
+
+@dataclass(frozen=True)
+class Ecology:
+    """Sinh thái creative (P13); đọc `[ecology]` trong toml, ghi đè bằng `MS_ECOLOGY_<TÊN>`."""
+
+    metric: str = "ipm"  # ipm | ctr — hiệu quả của đơn vị creative × geo × tuần
+    kernel: str = "gaussian"  # nhân cạnh tranh theo khoảng cách
+    ard: bool = False  # true ⇒ độ rộng riêng cho khối embedding và khối 9 trục
+    pca_dim: int = 16  # số chiều embedding sau PCA cho khoảng cách cạnh tranh
+    axes_weight: float = 1.0  # trọng số khối 9 trục so với khối embedding
+    sigma_grid_n: int = 25  # số điểm lưới khi dò độ rộng nhân (profile likelihood)
+    ridge: float = 1e-6  # phạt L2 rất nhẹ (tỉ lệ với tổng bình phương cột) — chỉ chống suy biến
+    n_boot: int = 200  # bootstrap theo cụm creative cho khoảng tin cậy
+    seed: int = 42
+    min_impressions: int = 1000  # đơn vị creative × geo × tuần ít lượt hơn ⇒ bỏ
+    min_weeks: int = 3  # creative ít tuần hơn ⇒ chẩn đoán "chưa đủ dữ liệu"
+    competitor_proxy: str = "days"  # days (số ngày chạy) | reach (est_reach chia theo ngày)
+    diagnose_share: float = 0.6  # phần giảm do một nguyên nhân ≥ ngưỡng mới gắn nhãn
+    diagnose_min_decline: float = 0.15  # giảm (log) từ đỉnh tối thiểu để coi là "đang chết"
+    grammar_order: int = 2  # n của n-gram thứ tự cảnh
+    grammar_addk: float = 0.5  # làm mượt add-k
+    grammar_codebook_k: int = 8  # số loại cảnh (KMeans trên embedding shot)
+    grammar_cv_folds: int = 5
+    n_mutations: int = 200  # số storyboard đột biến thử
+    top_k: int = 10
+    terrain_grid: int = 40  # lưới địa hình sinh thái trên bản đồ 2D
+    branch_density_pct: float = 0.9  # motif đông (phân vị mật độ) mới xét phân nhánh
+    branch_grad_tol: float = 0.04  # |∇|/độ cong (đơn vị σ) dưới ngưỡng ⇒ tâm motif là điểm kỳ dị
+
+
+def _as_bool(v) -> bool:
+    if isinstance(v, bool):
+        return v
+    s = str(v).strip().lower()
+    if s in ("1", "true", "yes", "on"):
+        return True
+    if s in ("0", "false", "no", "off"):
+        return False
+    raise ConfigError(f"[ecology] giá trị bool sai: {v!r}")
+
+
+def _ecology(raw: dict) -> Ecology:
+    kw = {}
+    for k, default in vars(Ecology()).items():
+        v = os.environ.get(f"MS_ECOLOGY_{k.upper()}")
+        v = raw.get(k) if v is None else v
+        if v is None:
+            continue
+        kw[k] = _as_bool(v) if isinstance(default, bool) else type(default)(v)
+    e = Ecology(**kw)
+    if e.metric not in ECOLOGY_METRICS:
+        raise ConfigError(f"[ecology] metric phải là ipm | ctr, nhận {e.metric!r}")
+    if e.kernel not in ECOLOGY_KERNELS:
+        raise ConfigError(f"[ecology] kernel phải là gaussian, nhận {e.kernel!r}")
+    if e.competitor_proxy not in ECOLOGY_PROXIES:
+        raise ConfigError(f"[ecology] competitor_proxy phải là days | reach, nhận {e.competitor_proxy!r}")
+    for k in ("diagnose_share", "branch_density_pct"):
+        if not 0 < getattr(e, k) < 1:
+            raise ConfigError(f"[ecology] {k} phải trong (0, 1), nhận {getattr(e, k)}")
+    if e.grammar_order < 1:
+        raise ConfigError(f"[ecology] grammar_order phải ≥ 1, nhận {e.grammar_order}")
+    for k in ("n_boot", "pca_dim", "top_k", "n_mutations", "grammar_codebook_k"):
+        if getattr(e, k) < 1:
+            raise ConfigError(f"[ecology] {k} phải ≥ 1, nhận {getattr(e, k)}")
+    if e.min_weeks < 2:
+        raise ConfigError(f"[ecology] min_weeks phải ≥ 2, nhận {e.min_weeks}")
+    if e.sigma_grid_n < 5 or e.terrain_grid < 2 or e.grammar_cv_folds < 2:
+        raise ConfigError("[ecology] sigma_grid_n ≥ 5, terrain_grid ≥ 2, grammar_cv_folds ≥ 2")
+    if min(e.ridge, e.grammar_addk, e.diagnose_min_decline, e.axes_weight, e.branch_grad_tol) < 0:
+        raise ConfigError("[ecology] ridge, grammar_addk, diagnose_min_decline, axes_weight phải ≥ 0")
+    return e
+
+
 EU_COUNTRIES: tuple[str, ...] = (
     "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
     "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
@@ -366,6 +443,7 @@ class Config:
     predict: Predict = field(default_factory=Predict)
     competitor: Competitor = field(default_factory=Competitor)
     dynamics: Dynamics = field(default_factory=Dynamics)
+    ecology: Ecology = field(default_factory=Ecology)
 
     @property
     def db_path(self) -> Path:
@@ -432,4 +510,5 @@ def load(root: Path | None = None) -> Config:
         predict=_predict(raw.get("predict", {})),
         competitor=_competitor(raw.get("competitor", {})),
         dynamics=_dynamics(raw.get("dynamics", {})),
+        ecology=_ecology(raw.get("ecology", {})),
     )
