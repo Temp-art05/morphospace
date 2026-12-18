@@ -1,0 +1,3 @@
+{"code": 0, "message": "OK", "request_id": "r2", "data": {"list": [
+  {"campaign_id": "tc_2", "campaign_name": "TT Puzzle 2", "operation_status": "DISABLE", "objective_type": "APP_PROMOTION"}],
+  "page_info": {"page": 2, "page_size": 1, "total_number": 2, "total_page": 2}}}

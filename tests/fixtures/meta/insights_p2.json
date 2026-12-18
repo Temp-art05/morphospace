@@ -1,0 +1,2 @@
+{"data": [{"date_start": "2026-12-02", "date_stop": "2026-12-02", "ad_id": "ad_1", "spend": "9", "impressions": "700",
+           "clicks": "21", "actions": [{"action_type": "mobile_app_install", "value": "3"}]}], "paging": {}}

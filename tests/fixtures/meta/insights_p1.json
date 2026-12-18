@@ -1,0 +1,13 @@
+{"data": [
+  {"date_start": "2026-12-01", "date_stop": "2026-12-01", "ad_id": "ad_1", "spend": "12.50", "impressions": "1000",
+   "clicks": "40", "actions": [{"action_type": "link_click", "value": "40"}, {"action_type": "mobile_app_install", "value": "7"}, {"action_type": "omni_app_install", "value": "7"}],
+   "video_play_actions": [{"action_type": "video_view", "value": "800"}]},
+  {"date_start": "2026-12-01", "date_stop": "2026-12-01", "ad_id": "ad_2", "spend": "20", "impressions": "2000",
+   "clicks": "55", "actions": [{"action_type": "mobile_app_install", "value": "11"}],
+   "video_p25_watched_actions": [{"action_type": "video_view", "value": "900"}],
+   "video_p50_watched_actions": [{"action_type": "video_view", "value": "600"}],
+   "video_p75_watched_actions": [{"action_type": "video_view", "value": "400"}],
+   "video_p100_watched_actions": [{"action_type": "video_view", "value": "200"}],
+   "video_continuous_2_sec_watched_actions": [{"action_type": "video_view", "value": "1200"}]}
+ ],
+ "paging": {"cursors": {"after": "i2"}, "next": "https://graph.facebook.com/v26.0/act_1000/insights?after=i2"}}

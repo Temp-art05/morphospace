@@ -1,0 +1,4 @@
+timestamp,campaign,campaign name,creative pack,creative pack name,country,starts,views,clicks,installs,spend
+2026-12-01T00:00:00.000Z,ucmp_1,Unity C1,cp_1,Pack 1,US,120,100,10,3,5.5
+2026-12-01T00:00:00.000Z,ucmp_1,Unity C1,cp_2,Pack 2,DE,60,50,4,1,2
+2026-12-02T00:00:00.000Z,ucmp_1,Unity C1,cp_1,Pack 1,US,90,80,7,2,4.25

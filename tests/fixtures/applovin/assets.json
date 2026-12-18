@@ -1,0 +1,10 @@
+{"code": 200, "count": 4, "results": [
+  {"day": "2026-12-01", "creative_set_id": "cs_1", "creative_set": "Set 1", "asset_id": "as_img", "asset_type": "IMAGE",
+   "asset_url": "https://cdn.applovin.test/a/img.png"},
+  {"day": "2026-12-01", "creative_set_id": "cs_1", "creative_set": "Set 1", "asset_id": "as_vid", "asset_type": "VIDEO",
+   "original_url": "https://cdn.applovin.test/a/vid.mp4"},
+  {"day": "2026-12-02", "creative_set_id": "cs_1", "creative_set": "Set 1", "asset_id": "as_img", "asset_type": "IMAGE",
+   "asset_url": "https://cdn.applovin.test/a/img.png"},
+  {"day": "2026-12-01", "creative_set_id": "cs_2", "creative_set": "Set 2", "asset_id": "as_img", "asset_type": "IMAGE",
+   "asset_url": "https://cdn.applovin.test/a/img.png"}
+]}

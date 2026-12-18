@@ -1,0 +1,6 @@
+{"code": 200, "count": 2, "results": [
+  {"day": "2026-12-01", "campaign_id_external": "cmp_1", "campaign": "Camp 1", "creative_set_id": "cs_1",
+   "creative_set": "Set 1", "country": "us", "cost": "10.50", "impressions": "1000", "clicks": "20", "conversions": "5"},
+  {"day": "2026-12-01", "campaign_id_external": "cmp_2", "campaign": "Camp 2", "creative_set_id": "cs_2",
+   "creative_set": "Set 2", "country": "gb", "cost": "4", "impressions": "400", "clicks": "8", "conversions": "2"}
+]}

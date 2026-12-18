@@ -1,0 +1,4 @@
+[{"results": [{"campaign": {"resourceName": "customers/111/campaigns/9001", "id": "9001", "name": "UAC Puzzle",
+   "status": "ENABLED", "advertisingChannelType": "MULTI_CHANNEL", "appCampaignSetting": {"appId": "com.example.puzzle"}}}]},
+ {"results": [{"campaign": {"resourceName": "customers/111/campaigns/9002", "id": "9002", "name": "UAC Puzzle tCPA",
+   "status": "PAUSED", "advertisingChannelType": "MULTI_CHANNEL", "appCampaignSetting": {"appId": "com.example.puzzle"}}}]}]

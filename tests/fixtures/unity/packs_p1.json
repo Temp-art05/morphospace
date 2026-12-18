@@ -1,0 +1,9 @@
+{"results": [
+  {"id": "cp_1", "name": "Pack 1", "type": "video", "creatives": [
+    {"id": "cr_1", "type": "video", "url": "https://cdn.unity.test/c/v1.mp4"},
+    {"id": "cr_2", "type": "image", "fileUrl": "https://cdn.unity.test/c/e1.png"}
+  ]},
+  {"id": "cp_2", "name": "Pack 2", "type": "playable", "creatives": [
+    {"id": "cr_2", "type": "image", "fileUrl": "https://cdn.unity.test/c/e1.png"}
+  ]}
+], "total": 3}

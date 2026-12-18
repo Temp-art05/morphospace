@@ -1,0 +1,8 @@
+{"data": [
+  {"id": "ad_1", "name": "Hook A image", "status": "ACTIVE", "adset_id": "as_1",
+   "creative": {"id": "cr_1", "image_hash": "hash_shared"}},
+  {"id": "ad_2", "name": "Hook B video", "status": "ACTIVE", "adset_id": "as_1",
+   "creative": {"id": "cr_2", "object_story_spec": {"video_data": {"video_id": "vid_1", "image_hash": "hash_thumb"}}}},
+  {"id": "ad_3", "name": "Dynamic", "status": "ARCHIVED", "adset_id": "as_1",
+   "creative": {"id": "cr_3", "asset_feed_spec": {"images": [{"hash": "hash_shared"}], "videos": [{"video_id": "vid_1"}]}}}
+ ], "paging": {}}

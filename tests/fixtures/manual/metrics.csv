@@ -1,0 +1,7 @@
+date,network,ad_id,file,geo,spend,impressions,clicks,installs,revenue_d0,revenue_d7,note
+2026-12-01,mintegral,mtg_ad_1,hook_a.png,US,10.5,1000,30,5,1.2,3.4,first
+2026-12-02,mintegral,mtg_ad_1,hook_a.png,US,11,1100,31,6,,,
+02/12/2026,unity,,hook_b.png,,7,700,12,2,,,ddmmyyyy
+2026-13-01,unity,u_ad_9,hook_b.png,US,1,1,1,1,,,bad date
+2026-12-03,unity,u_ad_9,hook_b.png,US,-4,1,1,1,,,negative
+2026-12-03,unity,u_ad_9,missing.png,US,4,1,1,1,,,no file

@@ -10,6 +10,7 @@ import typer
 from morphospace import config as cfg
 from morphospace.budget import month_spent
 from morphospace.disk import free_gb
+from morphospace.ingest.cli import ingest_app
 from morphospace.models import registry
 from morphospace.store import db, media, vectors
 
@@ -18,6 +19,7 @@ media_app = typer.Typer(help="Kho file creative.")
 models_app = typer.Typer(help="Danh mục model.")
 app.add_typer(media_app, name="media")
 app.add_typer(models_app, name="models")
+app.add_typer(ingest_app, name="ingest")
 
 
 @app.command()

@@ -1,0 +1,2 @@
+{"data": [{"id": "c_1", "name": "UA Puzzle US", "status": "ACTIVE", "objective": "OUTCOME_APP_PROMOTION"}],
+ "paging": {"cursors": {"after": "c2"}, "next": "https://graph.facebook.com/v26.0/act_1000/campaigns?after=c2"}}
