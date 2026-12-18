@@ -249,6 +249,31 @@ MIGRATIONS: list[str] = [
         created_at TIMESTAMP DEFAULT now(), PRIMARY KEY (source, ext_id, rule_version)
     );
     """,
+    # 8: động lực học và hệ gen (P6): chuỗi tuần theo cụm, vùng nóng, đường cong nhàm, nút hệ gen
+    """
+    CREATE TABLE dyn_cluster_week (
+        model_run_id VARCHAR, space_id VARCHAR, cluster INTEGER, week DATE,
+        spend DOUBLE, impressions BIGINT, installs DOUBLE, n_creatives INTEGER, n_labeled INTEGER,
+        n_wins INTEGER, spend_share DOUBLE, win_rate DOUBLE, cx DOUBLE, cy DOUBLE, competitor_new INTEGER,
+        PRIMARY KEY (model_run_id, cluster, week)
+    );
+    CREATE TABLE dyn_region (
+        model_run_id VARCHAR, space_id VARCHAR, cluster INTEGER, as_of DATE,
+        growth DOUBLE, growth_lo DOUBLE, growth_hi DOUBLE, win_growth DOUBLE, shift DOUBLE, drift DOUBLE,
+        competitor_growth DOUBLE, score DOUBLE, rank INTEGER, status VARCHAR,
+        PRIMARY KEY (model_run_id, cluster)
+    );
+    CREATE TABLE fatigue_fit (
+        model_run_id VARCHAR, creative_id VARCHAR, as_of DATE, axis VARCHAR,
+        model VARCHAR, params JSON, n_points INTEGER, peak DOUBLE, current_ratio DOUBLE,
+        end_t DOUBLE, end_lo DOUBLE, end_hi DOUBLE, end_date DATE, status VARCHAR,
+        PRIMARY KEY (model_run_id, creative_id)
+    );
+    CREATE TABLE genome_node (
+        model_run_id VARCHAR, node VARCHAR, parent VARCHAR, depth INTEGER, n_labels INTEGER,
+        shrink DOUBLE, coef JSON, cluster_prior JSON, PRIMARY KEY (model_run_id, node)
+    );
+    """,
 ]
 
 

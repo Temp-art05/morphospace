@@ -128,6 +128,64 @@ class Predict:
     terrain_bandwidth: float = 0.0  # 0 ⇒ tự chọn (Scott)
 
 
+FATIGUE_METRICS = ("ipm", "ctr")
+FATIGUE_AXES = ("days", "impressions")
+
+
+@dataclass(frozen=True)
+class Dynamics:
+    """Động lực học + hệ gen (P6); đọc `[dynamics]` trong toml, ghi đè bằng `MS_DYNAMICS_<TÊN>`."""
+
+    window_weeks: int = 8  # cửa sổ tính tăng trưởng vùng
+    min_weeks: int = 3  # cụm có ít tuần hơn ⇒ insufficient
+    min_cluster_spend: float = 50.0  # tổng spend cụm trong cửa sổ dưới ngưỡng ⇒ insufficient
+    top_k: int = 5
+    horizon_weeks: int = 2  # hồi cứu vùng nóng: cắt T = tuần cuối − horizon
+    hot_min_growth: float = 0.03  # |tăng log-tỉ trọng/tuần| tối thiểu để gắn nóng/nguội (≈ 3 %/tuần)
+    n_boot: int = 500
+    seed: int = 42
+    fatigue_n_boot: int = 100  # bootstrap/creative: mỗi lần là một curve_fit ⇒ giữ nhỏ (kho ~1 000 creative)
+    fatigue_metric: str = "ipm"  # ipm | ctr
+    fatigue_axis: str = "days"  # days | impressions (lượt hiển thị tích luỹ)
+    fatigue_min_days: int = 7
+    fatigue_min_impressions: int = 5000
+    fatigue_end_ratio: float = 0.5  # hết hiệu quả khi dự báo < ratio × đỉnh khớp
+    fatigue_horizon_days: int = 14  # "sắp nhàm" = hết trong N ngày
+    fatigue_max_t: float = 180.0
+    genome_lambda: float = 10.0  # độ kéo hệ số nút về cha
+    genome_prior_strength: float = 20.0  # m của beta-binomial (win rate cụm)
+    genome_ridge: float = 1.0  # ridge ở gốc
+
+
+def _dynamics(raw: dict) -> Dynamics:
+    kw = {}
+    for k, default in vars(Dynamics()).items():
+        v = os.environ.get(f"MS_DYNAMICS_{k.upper()}")
+        v = raw.get(k) if v is None else v
+        if v is not None:
+            kw[k] = type(default)(v)
+    d = Dynamics(**kw)
+    if not 0 < d.fatigue_end_ratio < 1:
+        raise ConfigError(f"[dynamics] fatigue_end_ratio phải trong (0, 1), nhận {d.fatigue_end_ratio}")
+    if d.fatigue_axis not in FATIGUE_AXES:
+        raise ConfigError(f"[dynamics] fatigue_axis phải là days | impressions, nhận {d.fatigue_axis!r}")
+    if d.fatigue_metric not in FATIGUE_METRICS:
+        raise ConfigError(f"[dynamics] fatigue_metric phải là ipm | ctr, nhận {d.fatigue_metric!r}")
+    if d.min_weeks < 2 or d.window_weeks < d.min_weeks:
+        raise ConfigError("[dynamics] cần min_weeks ≥ 2 và window_weeks ≥ min_weeks")
+    if d.top_k < 1 or d.horizon_weeks < 1 or min(d.n_boot, d.fatigue_n_boot) < 1 or d.fatigue_min_days < 3:
+        raise ConfigError(
+            "[dynamics] top_k, horizon_weeks, n_boot, fatigue_n_boot phải ≥ 1; fatigue_min_days ≥ 3"
+        )
+    if d.genome_lambda < 0 or d.genome_prior_strength < 0 or d.genome_ridge < 0:
+        raise ConfigError("[dynamics] genome_lambda, genome_prior_strength, genome_ridge phải ≥ 0")
+    if d.hot_min_growth < 0:
+        raise ConfigError("[dynamics] hot_min_growth phải ≥ 0")
+    if d.fatigue_horizon_days < 1 or d.fatigue_max_t <= 0:
+        raise ConfigError("[dynamics] fatigue_horizon_days ≥ 1, fatigue_max_t > 0")
+    return d
+
+
 EU_COUNTRIES: tuple[str, ...] = (
     "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
     "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
@@ -307,6 +365,7 @@ class Config:
     label: Label = field(default_factory=Label)
     predict: Predict = field(default_factory=Predict)
     competitor: Competitor = field(default_factory=Competitor)
+    dynamics: Dynamics = field(default_factory=Dynamics)
 
     @property
     def db_path(self) -> Path:
@@ -372,4 +431,5 @@ def load(root: Path | None = None) -> Config:
         label=_label(raw.get("label", {})),
         predict=_predict(raw.get("predict", {})),
         competitor=_competitor(raw.get("competitor", {})),
+        dynamics=_dynamics(raw.get("dynamics", {})),
     )

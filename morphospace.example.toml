@@ -95,6 +95,27 @@ min_child_samples = 5
 terrain_grid = 48          # lưới địa hình trên bản đồ (ô mỗi cạnh)
 terrain_bandwidth = 0.0    # 0 ⇒ tự chọn (Scott)
 
+[dynamics]                 # động lực học + hệ gen (ms dynamics hot|fatigue|genome)
+window_weeks = 8           # cửa sổ tính tốc độ tăng của vùng (tuần)
+min_weeks = 3              # cụm có ít tuần số liệu hơn ⇒ "chưa đủ dữ liệu"
+min_cluster_spend = 50.0   # tổng spend cụm trong cửa sổ dưới ngưỡng ⇒ "chưa đủ dữ liệu"
+top_k = 5                  # số vùng nóng / creative sắp nhàm in ra; precision@k của hồi cứu
+horizon_weeks = 2          # hồi cứu vùng nóng: cắt tại tuần cuối − horizon, so với thực tế sau đó
+hot_min_growth = 0.03      # tăng/giảm tối thiểu ~3 %/tuần mới gắn "nóng"/"nguội" (dưới mức đó = ổn định)
+n_boot = 500               # bootstrap khoảng tin cậy
+seed = 42
+fatigue_n_boot = 100       # bootstrap P10–P90 mỗi creative (mỗi lần = 1 lần khớp đường cong)
+fatigue_metric = "ipm"     # ipm | ctr — hiệu quả dùng cho đường cong nhàm
+fatigue_axis = "days"      # days (ngày tuổi) | impressions (lượt hiển thị tích luỹ)
+fatigue_min_days = 7       # ít ngày hơn ⇒ chưa khớp
+fatigue_min_impressions = 5000
+fatigue_end_ratio = 0.5    # hết hiệu quả khi hiệu quả dự báo < 50 % đỉnh
+fatigue_horizon_days = 14  # "sắp nhàm" = hết hiệu quả trong 14 ngày tới
+fatigue_max_t = 180.0      # không dự báo xa hơn 180 ngày tuổi
+genome_lambda = 10.0       # độ kéo hệ số của dòng app về dòng cha (lớn ⇒ giống cha hơn)
+genome_prior_strength = 20.0  # số "nhãn ảo" của cha khi ước lượng tỉ lệ thắng theo cụm
+genome_ridge = 1.0         # ridge ở gốc
+
 [competitor]               # creative đối thủ (ms competitor …); key API ở .env: META_ADLIB_TOKEN, TIKTOK_CCAPI_*, GOOGLE_CLOUD_PROJECT
 countries = ["DE", "FR", "IT", "ES", "PL", "NL", "TR"]  # mặc định: EU-27 + TR (Ad Library chỉ công khai phần EU)
 window_days = 180          # lần kéo đầu lùi bao nhiêu ngày
