@@ -263,6 +263,74 @@ def _ecology(raw: dict) -> Ecology:
     return e
 
 
+CAUSAL_METRICS = ("ipm", "ctr")
+CAUSAL_LEARNERS = ("hgb", "lgbm", "rf")
+CAUSAL_ESTIMATORS = ("doubleml", "econml")
+CAUSAL_EDITORS = ("fake", "flux2-klein-4b", "qwen-image-edit", "gemini-image")
+
+
+@dataclass(frozen=True)
+class Causal:
+    """Nhân quả + đối chứng (P7); đọc `[causal]` trong toml, ghi đè bằng `MS_CAUSAL_<TÊN>`."""
+
+    metric: str = "ipm"  # ipm | ctr — outcome của DML và chỉ số của thí nghiệm
+    genre_level: int = 1  # dòng app = genre_path cắt tới mức này (game/puzzle/… → game)
+    min_impressions: int = 1000  # đơn vị creative × adset × tuần ít lượt hơn ⇒ bỏ
+    min_units: int = 200  # ít đơn vị hơn ⇒ insufficient
+    min_clusters: int = 30  # ít creative (cụm) hơn ⇒ insufficient
+    n_folds: int = 5
+    n_rep: int = 1
+    learner: str = "hgb"  # hgb | lgbm | rf (learner nuisance của DML)
+    estimator: str = "doubleml"  # doubleml | econml (extra causal)
+    seed: int = 42
+    top_k: int = 5  # số cặp gợi ý mỗi trục
+    min_lift: float = 0.1  # lift log tối thiểu đáng test
+    editor: str = "fake"  # fake | flux2-klein-4b | qwen-image-edit | gemini-image
+    leak_max: float = 0.05  # điểm rò > ngưỡng ⇒ cặp bị loại
+    axis_tol: float = 0.05  # trục khác đổi ≤ ngưỡng thì không tính là rò
+    feather_px: int = 3  # viền mềm (px) khi dán kết quả vào trong mask
+    edit_usd: float = 0.05  # ước tính USD/ảnh cho API sửa ảnh (budget)
+    prior_a: float = 1.0  # Beta(a, b) cho tỉ lệ install/click mỗi arm
+    prior_b: float = 1.0
+    prob_decide: float = 0.95  # P(B > A) ≥ ngưỡng (hoặc ≤ 1 − ngưỡng) ⇒ decided
+    min_exp_impressions: int = 5000  # mỗi arm cần ≥ ngần này lượt mới quyết
+    mc_draws: int = 20000
+    prior_tau: float = 0.25  # sd prior DML = √(se² + τ²): nhiễu chưa đo không nằm trong se ⇒ A/B quyết (D-5)
+
+
+def _causal(raw: dict) -> Causal:
+    kw = {}
+    for k, default in vars(Causal()).items():
+        v = os.environ.get(f"MS_CAUSAL_{k.upper()}")
+        v = raw.get(k) if v is None else v
+        if v is None:
+            continue
+        try:
+            kw[k] = type(default)(v)
+        except (TypeError, ValueError) as e:
+            raise ConfigError(f"[causal] {k} sai kiểu: {v!r}") from e
+    c = Causal(**kw)
+    choices = {
+        "metric": CAUSAL_METRICS, "learner": CAUSAL_LEARNERS, "estimator": CAUSAL_ESTIMATORS,
+        "editor": CAUSAL_EDITORS,
+    }  # fmt: skip
+    for k, ok in choices.items():
+        if getattr(c, k) not in ok:
+            raise ConfigError(f"[causal] {k} phải là {' | '.join(ok)}, nhận {getattr(c, k)!r}")
+    for k in ("leak_max", "axis_tol", "prob_decide"):
+        if not 0 < getattr(c, k) < 1:
+            raise ConfigError(f"[causal] {k} phải trong (0, 1), nhận {getattr(c, k)}")
+    if c.prob_decide <= 0.5:
+        raise ConfigError(f"[causal] prob_decide phải > 0.5, nhận {c.prob_decide}")
+    if c.n_folds < 2 or c.n_rep < 1 or c.genre_level < 0 or c.top_k < 1 or c.mc_draws < 100:
+        raise ConfigError("[causal] n_folds ≥ 2, n_rep ≥ 1, genre_level ≥ 0, top_k ≥ 1, mc_draws ≥ 100")
+    if min(c.min_impressions, c.min_units, c.min_clusters, c.min_exp_impressions, c.feather_px) < 0:
+        raise ConfigError("[causal] ngưỡng số lượng và feather_px phải ≥ 0")
+    if c.prior_a <= 0 or c.prior_b <= 0 or c.edit_usd < 0 or c.min_lift < 0 or c.prior_tau < 0:
+        raise ConfigError("[causal] prior_a, prior_b > 0; edit_usd, min_lift, prior_tau ≥ 0")
+    return c
+
+
 EU_COUNTRIES: tuple[str, ...] = (
     "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
     "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
@@ -444,6 +512,7 @@ class Config:
     competitor: Competitor = field(default_factory=Competitor)
     dynamics: Dynamics = field(default_factory=Dynamics)
     ecology: Ecology = field(default_factory=Ecology)
+    causal: Causal = field(default_factory=Causal)
 
     @property
     def db_path(self) -> Path:
@@ -511,4 +580,5 @@ def load(root: Path | None = None) -> Config:
         competitor=_competitor(raw.get("competitor", {})),
         dynamics=_dynamics(raw.get("dynamics", {})),
         ecology=_ecology(raw.get("ecology", {})),
+        causal=_causal(raw.get("causal", {})),
     )

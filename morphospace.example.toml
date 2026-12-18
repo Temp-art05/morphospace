@@ -116,6 +116,31 @@ genome_lambda = 10.0       # độ kéo hệ số của dòng app về dòng cha
 genome_prior_strength = 20.0  # số "nhãn ảo" của cha khi ước lượng tỉ lệ thắng theo cụm
 genome_ridge = 1.0         # ridge ở gốc
 
+[causal]                   # nhân quả + thí nghiệm (ms causal effects|edit|pairs, ms exp …); key API ở .env: DASHSCOPE_API_KEY, GEMINI_API_KEY
+metric = "ipm"             # ipm | ctr — outcome của DML và chỉ số so sánh của thí nghiệm
+genre_level = 1            # dòng app = genre_path cắt tới mức này (game/puzzle/match3 → game)
+min_impressions = 1000     # đơn vị creative × adset × tuần ít lượt hơn ⇒ bỏ
+min_units = 200            # ít đơn vị hơn ⇒ "chưa đủ dữ liệu"
+min_clusters = 30          # ít creative hơn ⇒ "chưa đủ dữ liệu"
+n_folds = 5                # số fold cross-fitting của Double ML
+n_rep = 1                  # số lần chia fold lặp lại
+learner = "hgb"            # hgb | lgbm | rf — model phụ của DML (lgbm cần libomp)
+estimator = "doubleml"     # doubleml | econml (econml: uv sync --extra causal)
+seed = 42
+top_k = 5                  # số creative gốc gợi ý mỗi trục
+min_lift = 0.1             # lift log tối thiểu đáng test (≈ 10 %)
+editor = "fake"            # fake | flux2-klein-4b | qwen-image-edit | gemini-image
+leak_max = 0.05            # điểm rò > ngưỡng ⇒ loại cặp
+axis_tol = 0.05            # trục khác đổi ≤ ngưỡng không tính là rò
+feather_px = 3             # viền mềm (px) khi dán kết quả vào trong mask
+edit_usd = 0.05            # ước tính USD/ảnh cho API sửa ảnh (trừ ngân sách trước khi gọi)
+prior_a = 1.0              # Beta(a, b) cho tỉ lệ install/click mỗi arm
+prior_b = 1.0
+prob_decide = 0.95         # P(B > A) ≥ 0.95 (hoặc ≤ 0.05) ⇒ kết luận
+min_exp_impressions = 5000 # mỗi arm cần ≥ ngần này lượt hiển thị mới kết luận
+mc_draws = 20000           # số mẫu Monte Carlo khi so hai arm
+prior_tau = 0.25           # nới prior DML: sd = √(se² + τ²) — se không chứa nhiễu chưa đo, để A/B quyết (D-5)
+
 [ecology]                  # sinh thái creative (ms ecology simulate|fit|diagnose|invade|grammar|identify|report)
 metric = "ipm"             # ipm | ctr — hiệu quả mỗi creative × geo × tuần
 kernel = "gaussian"        # hàm "giống nhau" theo khoảng cách trên bản đồ

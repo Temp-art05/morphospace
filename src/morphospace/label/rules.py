@@ -40,6 +40,7 @@ UNITS_SQL = """
     SELECT m.date, m.network, m.ad_ext_id, m.creative_id, m.geo,
            coalesce(m.spend, 0) AS spend, coalesce(m.impressions, 0) AS impressions,
            coalesce(m.installs, 0) AS installs, coalesce(m.revenue_d7, 0) AS revenue_d7,
+           coalesce(m.clicks, 0) AS clicks,
            TRY_CAST(json_extract_string(m.extra, '$.team_rank') AS DOUBLE) AS team_rank,
            coalesce(ad.parent_ext_id, m.ad_ext_id) AS adset,
            coalesce(c.objective, g.objective, ad.objective) AS objective,
