@@ -62,6 +62,38 @@ class Perceive:
     sam_concepts: tuple[str, ...] = ("person", "face", "hand", "phone", "text", "button")
 
 
+@dataclass(frozen=True)
+class Space:
+    """Không gian + bản đồ (P3); đọc `[space]` trong toml, ghi đè bằng `MS_SPACE_<TÊN>`."""
+
+    embed_space: str = "semantic"  # semantic | visual | multimodal (bảng LanceDB emb_<space>)
+    segment: str = "full"
+    pca_dim: int = 50  # số chiều embedding sau PCA (cũng là chiều để gom cụm)
+    method: str = "umap"  # umap | pacmap | pca (chiếu 2D)
+    n_neighbors: int = 15
+    min_dist: float = 0.1
+    seed: int = 42
+    min_cluster_size: int = 5  # HDBSCAN
+    knn_k: int = 10  # mật độ kNN
+    axis_block_weight: float = 1.0  # trọng số cả khối 9 trục so với khối embedding
+    axis_weights: dict[str, float] = field(default_factory=dict)  # trục → trọng số (mặc định 1.0)
+    serve_host: str = "127.0.0.1"
+    serve_port: int = 8765
+    web_dist: str = "web/dist"  # tương đối gốc repo
+
+
+def _space(raw: dict) -> Space:
+    kw = {}
+    for k, default in vars(Space()).items():
+        v = os.environ.get(f"MS_SPACE_{k.upper()}") if not isinstance(default, dict) else None
+        if v is None:
+            v = raw.get(k)
+        if v is None:
+            continue
+        kw[k] = {str(a): float(w) for a, w in v.items()} if isinstance(default, dict) else type(default)(v)
+    return Space(**kw)
+
+
 def _perceive(raw: dict) -> Perceive:
     d = Perceive()
     kw = {}
@@ -92,6 +124,7 @@ class Config:
     ingest: Ingest = field(default_factory=Ingest)
     decide: Decide = field(default_factory=Decide)
     perceive: Perceive = field(default_factory=Perceive)
+    space: Space = field(default_factory=Space)
 
     @property
     def db_path(self) -> Path:
@@ -153,4 +186,5 @@ def load(root: Path | None = None) -> Config:
         ingest=ingest,
         decide=_decide(raw.get("decide", {})),
         perceive=_perceive(raw.get("perceive", {})),
+        space=_space(raw.get("space", {})),
     )

@@ -186,6 +186,27 @@ MIGRATIONS: list[str] = [
         item VARCHAR, ref VARCHAR, hyp VARCHAR, cer DOUBLE, wer DOUBLE, PRIMARY KEY (run_id, item)
     );
     """,
+    # 5: không gian và bản đồ (P3): trục có lý do/đầu vào; mô hình chiếu, điểm 2D, cụm
+    """
+    ALTER TABLE axis_value ADD COLUMN reason VARCHAR;
+    ALTER TABLE axis_value ADD COLUMN inputs JSON;
+    ALTER TABLE axis_value ADD COLUMN computed_at TIMESTAMP DEFAULT now();
+    CREATE TABLE space_model (
+        id VARCHAR PRIMARY KEY, model_run_id VARCHAR, method VARCHAR, embed_space VARCHAR, segment VARCHAR,
+        embed_model VARCHAR, embed_model_version VARCHAR, axes_version VARCHAR, pca_dim INTEGER,
+        params JSON, n_fit INTEGER, artifact_dir VARCHAR, is_current BOOLEAN,
+        created_at TIMESTAMP DEFAULT now()
+    );
+    CREATE TABLE space_point (
+        space_id VARCHAR, creative_id VARCHAR, x DOUBLE, y DOUBLE, cluster INTEGER, density DOUBLE,
+        knn_dist DOUBLE, is_fit BOOLEAN, created_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (space_id, creative_id)
+    );
+    CREATE TABLE space_cluster (
+        space_id VARCHAR, cluster INTEGER, size INTEGER, cx DOUBLE, cy DOUBLE, summary JSON,
+        PRIMARY KEY (space_id, cluster)
+    );
+    """,
 ]
 
 

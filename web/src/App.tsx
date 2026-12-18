@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  fetchAxes,
+  fetchPoints,
+  fetchSimilar,
+  type AxisDef,
+  type PointsResponse,
+  type SearchResult,
+} from "./api";
+import AxisFilters, { activeFilters } from "./components/AxisFilters";
+import ColorBy from "./components/ColorBy";
+import DetailPanel from "./components/DetailPanel";
+import InfoButton from "./components/InfoButton";
+import MapView from "./components/MapView";
+import SearchBox from "./components/SearchBox";
+
+type Ranges = Record<string, [number, number]>;
+
+export default function App() {
+  const [colorBy, setColorBy] = useState("cluster");
+  const [axes, setAxes] = useState<AxisDef[]>([]);
+  const [ranges, setRanges] = useState<Ranges>({});
+  const [debouncedRanges, setDebouncedRanges] = useState<Ranges>({});
+  const [data, setData] = useState<PointsResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [highlight, setHighlight] = useState<{ source: "search" | "similar"; ids: string[] } | null>(null);
+  const [similarBusy, setSimilarBusy] = useState(false);
+  const [similarError, setSimilarError] = useState<string | null>(null);
+
+  // Trục: tải một lần (lỗi không chặn bản đồ).
+  useEffect(() => {
+    fetchAxes()
+      .then((r) => setAxes(r.axes))
+      .catch(() => setAxes([]));
+  }, [reload]);
+
+  // Debounce bộ lọc trục.
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedRanges(ranges), 300);
+    return () => window.clearTimeout(t);
+  }, [ranges]);
+
+  const filters = useMemo(() => activeFilters(debouncedRanges), [debouncedRanges]);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setLoading(true);
+    setError(null);
+    fetchPoints(colorBy, filters, ctrl.signal)
+      .then((r) => {
+        setData(r);
+        setLoading(false);
+      })
+      .catch((e: Error) => {
+        if (e.name === "AbortError") return;
+        setError(e.message);
+        setLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [colorBy, filters, reload]);
+
+  const points = useMemo(() => data?.points ?? [], [data]);
+  const highlightIds = useMemo(() => highlight?.ids ?? [], [highlight]);
+
+  const similarReq = useRef(0);
+  const onSimilar = useCallback(async (id: string) => {
+    const req = ++similarReq.current;
+    setSimilarBusy(true);
+    setSimilarError(null);
+    try {
+      const r = await fetchSimilar(id);
+      if (req !== similarReq.current) return;
+      setHighlight({ source: "similar", ids: r.results.map((x) => x.id) });
+    } catch (e) {
+      if (req === similarReq.current) setSimilarError((e as Error).message);
+    } finally {
+      if (req === similarReq.current) setSimilarBusy(false);
+    }
+  }, []);
+
+  const onSearchResults = useCallback((results: SearchResult[] | null) => {
+    setHighlight(results ? { source: "search", ids: results.map((r) => r.id) } : null);
+  }, []);
+
+  const onSelect = useCallback((id: string | null) => {
+    setSelectedId(id);
+    setSimilarError(null);
+    if (id === null) setHighlight(null);
+  }, []);
+
+  const isEmpty = !loading && !error && data !== null && (data.space === null || data.points.length === 0);
+  const hasFilters = filters.length > 0;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>Morphospace</h1>
+        <span className="subtitle">Bản đồ creative</span>
+        {data?.space && (
+          <span className="space-meta muted small">
+            {data.space.n.toLocaleString("vi-VN")} creative · {data.space.method} · dựng{" "}
+            {new Date(data.space.created_at).toLocaleString("vi-VN")}
+          </span>
+        )}
+      </header>
+
+      {error && (
+        <div className="banner error" role="alert">
+          <span>Lỗi API: {error}</span>
+          <button type="button" onClick={() => setReload((n) => n + 1)} aria-label="Thử tải lại bản đồ">
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      <main className="layout">
+        <section className="panel map-panel" aria-label="Bản đồ creative">
+          <header className="panel-head">
+            <h2>Bản đồ</h2>
+            <InfoButton id="space.map" label="Bản đồ creative" />
+            {highlight && (
+              <span className="muted small">
+                {highlight.source === "search" ? "Kết quả tìm" : "Creative giống"}: {highlight.ids.length}
+              </span>
+            )}
+            {loading && <span className="muted small">Đang tải…</span>}
+          </header>
+          <div className="map-area">
+            <MapView points={points} selectedId={selectedId} highlightIds={highlightIds} onSelect={onSelect} />
+            {isEmpty && (
+              <div className="map-overlay">
+                {hasFilters && data?.space ? (
+                  <p>Không creative nào khớp bộ lọc trục. Nới khoảng lọc hoặc bấm "Bỏ lọc".</p>
+                ) : (
+                  <div>
+                    <p>
+                      Chưa có bản đồ. Chạy <code>ms perceive run</code> rồi <code>ms space build</code>.
+                    </p>
+                    {data?.hint && <p className="muted small">{data.hint}</p>}
+                  </div>
+                )}
+              </div>
+            )}
+            {loading && !data && <div className="map-overlay">Đang tải bản đồ…</div>}
+          </div>
+        </section>
+
+        <aside className="sidebar">
+          <SearchBox onResults={onSearchResults} />
+
+          <section className="panel" aria-label="Tô màu và lọc">
+            <header className="panel-head">
+              <h2>Tô màu &amp; lọc</h2>
+              <InfoButton id="space.points" label="Tô màu và lọc theo trục" />
+            </header>
+            <ColorBy value={colorBy} axes={axes} legend={data?.legend ?? null} onChange={setColorBy} />
+            <details className="filters" open={hasFilters}>
+              <summary>Lọc theo trục (0–1)</summary>
+              <AxisFilters
+                axes={axes}
+                ranges={ranges}
+                onChange={(name, r) => setRanges((prev) => ({ ...prev, [name]: r }))}
+                onReset={() => setRanges({})}
+              />
+            </details>
+          </section>
+
+          {selectedId ? (
+            <DetailPanel
+              id={selectedId}
+              similarBusy={similarBusy}
+              similarError={similarError}
+              similarCount={highlight?.source === "similar" ? highlight.ids.length : null}
+              onSimilar={onSimilar}
+            />
+          ) : (
+            <section className="panel" aria-label="Chi tiết creative">
+              <header className="panel-head">
+                <h2>Chi tiết creative</h2>
+                <InfoButton id="space.creative" label="Chi tiết creative" />
+              </header>
+              <p className="muted">Bấm vào một điểm trên bản đồ để xem creative, tag, trục và số liệu.</p>
+            </section>
+          )}
+        </aside>
+      </main>
+    </div>
+  );
+}

@@ -1,7 +1,143 @@
-# Registry trợ giúp (Quy tắc 13): mỗi tính năng/lệnh có một mục. P3 dựng loader + test kiểm schema.
+# Registry trợ giúp (Quy tắc 13): mỗi tính năng/lệnh/route/trang có một mục; loader + kiểm schema ở help/registry.py.
+# Trường: id, cycle_step (1–10), title, summary, inputs, outputs, prev/next (khoá bước chu trình), cli (chuỗi hoặc
+# danh sách), api (danh sách route), web (id trang trong web/src/pages.ts hoặc null).
 # Chu trình: ① Thu thập → ② Nhận thức → ③ Không gian → ④ Nhãn & dự báo → ⑤ Đối thủ → ⑥ Động lực & sinh thái →
 # ⑦ Nhân quả & thí nghiệm → ⑧ Sinh & test → ⑨ Ngân sách & geo → ⑩ Quyết định & học lại.
 features:
+  # ---- ① Thu thập (P0, P1, P10) ----
+  - id: init
+    cycle_step: 1
+    title: Tạo kho dữ liệu
+    summary: Tạo kho trống trên máy (bảng số liệu DuckDB, kho vector LanceDB, thư mục file creative). Chạy một lần đầu.
+    inputs: [morphospace.toml (tuỳ chọn)]
+    outputs: [data/morphospace.duckdb, data/vectors, data/media]
+    prev: decide
+    next: ingest
+    cli: ms init
+    web: null
+  - id: doctor
+    cycle_step: 1
+    title: Kiểm máy
+    summary: Xem RAM, ổ trống so với ngưỡng, tiền API đã tiêu trong tháng và dung lượng model cần tải.
+    inputs: [cấu hình, kho dữ liệu]
+    outputs: [báo cáo RAM / ổ / ngân sách / model]
+    prev: decide
+    next: ingest
+    cli: ms doctor
+    web: null
+  - id: media.add
+    cycle_step: 1
+    title: Thêm file creative
+    summary: Đưa file ảnh/video vào kho. File giống hệt nhau (cùng nội dung) chỉ lưu một lần.
+    inputs: [file ảnh / video]
+    outputs: [creative trong kho (id = mã băm nội dung)]
+    prev: decide
+    next: perceive
+    cli: ms media add
+    web: null
+  - id: models.list
+    cycle_step: 2
+    title: Danh mục model
+    summary: Liệt kê model máy dùng (vai trò, dung lượng, licence). Model không cho dùng thương mại bị chặn.
+    inputs: [registry model]
+    outputs: [bảng model + licence]
+    prev: ingest
+    next: space
+    cli: ms models list
+    web: null
+  - id: ingest.network
+    cycle_step: 1
+    title: Kéo số liệu từ mạng quảng cáo
+    summary: >-
+      Kéo campaign/adset/ad, số liệu theo ngày và file creative từ Meta, TikTok, Google Ads, AppLovin, Mintegral,
+      Unity bằng key trong .env. Chỉ đọc, không bao giờ sửa campaign. Chạy lại chỉ kéo phần mới.
+    inputs: [key API trong .env]
+    outputs: [ad_entity, metric_daily, creative + file]
+    prev: decide
+    next: perceive
+    cli: [ms ingest meta, ms ingest tiktok, ms ingest google-ads, ms ingest applovin, ms ingest mintegral, ms ingest unity]
+    web: null
+  - id: ingest.manual
+    cycle_step: 1
+    title: Nhập tay CSV + file
+    summary: Nhập số liệu từ file CSV và thư mục creative cho mạng chưa có key API.
+    inputs: [CSV số liệu, thư mục file]
+    outputs: [metric_daily, creative]
+    prev: decide
+    next: perceive
+    cli: ms ingest manual
+    web: null
+  - id: ingest.status
+    cycle_step: 1
+    title: Trạng thái thu thập
+    summary: Mỗi mạng kéo tới đâu, lần chạy cuối, bao nhiêu dòng, lỗi gần nhất.
+    inputs: [sync_state]
+    outputs: [bảng mạng × trạng thái]
+    prev: decide
+    next: perceive
+    cli: ms ingest status
+    web: null
+  - id: ingest.suggestions
+    cycle_step: 1
+    title: Gợi ý gộp creative gần trùng
+    summary: Liệt kê cặp creative trông gần giống nhau để người duyệt gộp. Máy không tự gộp.
+    inputs: [mã băm ảnh dHash]
+    outputs: [danh sách cặp + trạng thái duyệt]
+    prev: decide
+    next: perceive
+    cli: ms ingest suggestions
+    web: null
+  - id: ingest.snapshot
+    cycle_step: 1
+    title: Chụp cấu hình campaign
+    summary: Ghi budget, bid, geo, đối tượng, learning của campaign mỗi ngày + log thay đổi, để biết số liệu đổi vì đâu.
+    inputs: [key API]
+    outputs: [config_snapshot, change_event, campaign_geo_daily]
+    prev: decide
+    next: perceive
+    cli: ms ingest snapshot
+    web: null
+  - id: ingest.revenue
+    cycle_step: 1
+    title: Nhập doanh thu (chưa có MMP)
+    summary: Nhập doanh thu AdMob / nền tảng / SKAN / Firebase / CSV theo app × geo × ngày.
+    inputs: [báo cáo AdMob, CSV]
+    outputs: [revenue_daily]
+    prev: decide
+    next: perceive
+    cli: ms ingest revenue
+    web: null
+  - id: ingest.fx
+    cycle_step: 1
+    title: Tỉ giá
+    summary: Nhập tỉ giá để quy spend và doanh thu về USD. Không gọi API.
+    inputs: [tỉ giá theo ngày]
+    outputs: [fx_rate]
+    prev: decide
+    next: perceive
+    cli: ms ingest fx
+    web: null
+  - id: ingest.alias
+    cycle_step: 1
+    title: Ghép id app giữa các mạng
+    summary: Map id app riêng của từng mạng sang id store để ghép chi phí với doanh thu AdMob.
+    inputs: [id app của mạng, id store]
+    outputs: [app_alias]
+    prev: decide
+    next: perceive
+    cli: ms ingest alias
+    web: null
+  - id: ua.status
+    cycle_step: 10
+    title: Bảng UA theo campaign × geo
+    summary: Spend, installs, CPI, doanh thu, ROAS, eCPM và giai đoạn (test / learning / scale / mỏi) từng campaign × geo.
+    inputs: [số liệu đã thu thập, doanh thu, tỉ giá]
+    outputs: [bảng campaign × geo + gợi ý]
+    prev: budget
+    next: ingest
+    cli: ms ua status
+    web: null
+  # ---- ② Nhận thức (P2) ----
   - id: perceive.run
     cycle_step: 2
     title: Nhận thức creative
@@ -46,4 +182,120 @@ features:
     prev: ingest
     next: space
     cli: ms perceive bench
+    web: null
+  # ---- ③ Không gian (P3) ----
+  - id: space.build
+    cycle_step: 3
+    title: Dựng bản đồ creative
+    summary: >-
+      Tính 9 trục dễ hiểu (con người, màu, giao diện app, chữ, nhịp, hook, âm thanh, cốt truyện, độ trau chuốt) từ tag
+      và đặc trưng, ghép với embedding rồi trải mọi creative lên bản đồ 2D: creative giống nhau nằm gần nhau, gom
+      thành cụm, chỗ dày/thưa cho biết vùng đã khai thác hay còn trống. Bản đồ cố định; dựng lại tạo bản mới.
+    inputs: [embedding (ms perceive run), tag, đặc trưng màu/nhịp/chữ]
+    outputs: [trục 0–1 (có lý do khi trống), toạ độ 2D, cụm, mật độ, model_run]
+    prev: perceive
+    next: label
+    cli: ms space build
+    web: null
+  - id: space.add
+    cycle_step: 3
+    title: Thêm creative mới lên bản đồ
+    summary: Đặt creative mới (đã qua nhận thức) lên bản đồ hiện có mà không xê dịch các điểm cũ.
+    inputs: [bản đồ đã dựng, creative mới có embedding]
+    outputs: [điểm mới + cụm gần nhất + mật độ]
+    prev: perceive
+    next: label
+    cli: ms space add
+    web: null
+  - id: space.map
+    cycle_step: 3
+    title: Bản đồ creative
+    summary: >-
+      Mỗi chấm là một creative. Gần nhau = giống nhau (theo hình và theo 9 trục). Tô màu theo cụm, nguồn, app, chỉ số
+      (CPI, CTR, IPM…) hoặc một trục; bấm chấm để xem chi tiết.
+    inputs: [bản đồ đã dựng (ms space build)]
+    outputs: [creative được chọn, vùng cần chú ý]
+    prev: perceive
+    next: label
+    cli: ms serve
+    web: map
+  - id: space.points
+    cycle_step: 3
+    title: Tô màu và lọc theo trục
+    summary: Chọn tô màu theo cụm / nguồn / app / chỉ số / trục, và lọc chỉ giữ creative có trục nằm trong khoảng chọn.
+    inputs: [bản đồ, số liệu, 9 trục]
+    outputs: [điểm đã lọc + chú giải màu]
+    prev: perceive
+    next: label
+    api: ["/api/points", "/api/axes"]
+    web: null
+  - id: space.creative
+    cycle_step: 3
+    title: Chi tiết creative
+    summary: Ảnh/video, tag (máy gắn hay người khai), 9 trục (trục trống ghi lý do), số liệu theo mạng, app.
+    inputs: [creative được chọn]
+    outputs: ["thông tin để quyết giữ, nhân bản hay bỏ hướng này"]
+    prev: perceive
+    next: label
+    api: ["/api/creative/{id}"]
+    web: null
+  - id: media.serve
+    cycle_step: 3
+    title: Ảnh thu nhỏ và bản xem
+    summary: Ảnh nhỏ 320 px và bản xem (video 540p hoặc ảnh gốc) của creative để hiện trên bản đồ.
+    inputs: [file creative trong kho]
+    outputs: [JPEG thu nhỏ, file xem]
+    prev: perceive
+    next: label
+    api: ["/api/media/{id}/thumb", "/api/media/{id}/proxy"]
+    web: null
+  - id: space.search
+    cycle_step: 3
+    title: Tìm creative bằng chữ
+    summary: Gõ mô tả (vd "người cầm điện thoại, nền đỏ") để tìm creative gần nghĩa nhất trên bản đồ. Cần model SigLIP 2 trên máy.
+    inputs: [câu mô tả, embedding semantic]
+    outputs: [danh sách creative + độ giống]
+    prev: perceive
+    next: label
+    api: ["/api/search"]
+    web: null
+  - id: space.similar
+    cycle_step: 3
+    title: Tìm creative giống
+    summary: Từ một creative, tìm các creative gần nhất trong không gian embedding (đối thủ hoặc của mình).
+    inputs: [creative được chọn]
+    outputs: [danh sách creative giống + độ giống]
+    prev: perceive
+    next: label
+    api: ["/api/similar/{id}"]
+    web: null
+  - id: serve
+    cycle_step: 3
+    title: Mở giao diện web
+    summary: Chạy máy chủ web trên máy (mặc định 127.0.0.1:8765, không có đăng nhập) để xem bản đồ trong trình duyệt.
+    inputs: [kho dữ liệu, web đã build (web/dist)]
+    outputs: [trang bản đồ tại http://127.0.0.1:8765]
+    prev: perceive
+    next: label
+    cli: ms serve
+    web: null
+  - id: explain
+    cycle_step: 3
+    title: Giải thích tính năng
+    summary: Xem mỗi tính năng làm gì, đầu vào/đầu ra và nằm ở bước nào trong chu trình 10 bước.
+    inputs: [id tính năng (tuỳ chọn)]
+    outputs: [giải thích + sơ đồ chu trình]
+    prev: perceive
+    next: label
+    cli: ms explain
+    web: null
+  - id: help.api
+    cycle_step: 3
+    title: Nội dung nút ⓘ
+    summary: Phục vụ registry trợ giúp cho nút ⓘ trên web (giải thích, chu trình, bước trước/sau).
+    inputs: [help/features.yaml]
+    outputs: [JSON trợ giúp]
+    prev: perceive
+    next: label
+    api: ["/api/help", "/api/help/cycle", "/api/help/{id}"]
     web: null

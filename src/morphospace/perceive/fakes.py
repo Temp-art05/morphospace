@@ -55,6 +55,25 @@ class FakeImageEncoder(_Fake):
         return out
 
 
+class FakeTextEncoder(_Fake):
+    """Vector tất định băm từ chữ (sha256) — chỉ dùng khi không gian được dựng bằng backend `fake`."""
+
+    key = "siglip2"
+    space = "semantic"
+
+    def __init__(self, dim: int = 1152, key: str = "siglip2"):
+        self.dim, self.key = dim, key
+        super().__init__()
+
+    def encode_text(self, texts: list[str]) -> np.ndarray:
+        self.calls += 1
+        out = np.empty((len(texts), self.dim), dtype=np.float32)
+        for i, t in enumerate(texts):
+            v = np.random.default_rng(_seed(self.model, "text", t)).standard_normal(self.dim)
+            out[i] = v / np.linalg.norm(v)
+        return out
+
+
 class FakeAudioEncoder(_Fake):
     key = "clap"
 
