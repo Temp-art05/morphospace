@@ -905,3 +905,25 @@ h4 {
   border-radius: 2px;
   margin-right: 2px;
 }
+
+/* P8: khối Gợi ý sinh & test */
+tr.selected {
+  background: rgba(37, 99, 235, 0.12);
+}
+.candidate-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.25rem 0;
+  display: grid;
+  gap: 0.4rem;
+}
+.candidate-card {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.candidate-card img {
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
+}

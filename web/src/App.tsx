@@ -14,6 +14,7 @@ import ColorBy from "./components/ColorBy";
 import CompetitorSummaryBox from "./components/CompetitorSummary";
 import DynamicsPanel from "./components/DynamicsPanel";
 import EcologyPanel from "./components/EcologyPanel";
+import GeneratePanel from "./components/GeneratePanel";
 import { EcoTerrainStatus, useEcoGrid, useEcoTerrain, type EcoMode } from "./components/EcoTerrain";
 import SourceFilter from "./components/SourceFilter";
 import DetailPanel from "./components/DetailPanel";
@@ -36,7 +37,9 @@ export default function App() {
   const [reload, setReload] = useState(0);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [highlight, setHighlight] = useState<{ source: "search" | "similar"; ids: string[] } | null>(null);
+  const [highlight, setHighlight] = useState<{ source: "search" | "similar" | "void"; ids: string[] } | null>(
+    null,
+  );
   const [similarBusy, setSimilarBusy] = useState(false);
   const [similarError, setSimilarError] = useState<string | null>(null);
   const [highlightCluster, setHighlightCluster] = useState<number | null>(null);
@@ -180,7 +183,12 @@ export default function App() {
               </span>
             ) : highlight && (
               <span className="muted small">
-                {highlight.source === "search" ? "Kết quả tìm" : "Creative giống"}: {highlight.ids.length}
+                {highlight.source === "search"
+                  ? "Kết quả tìm"
+                  : highlight.source === "void"
+                    ? "Creative mẫu của vùng trống"
+                    : "Creative giống"}
+                : {highlight.ids.length}
               </span>
             )}
             {loading && <span className="muted small">Đang tải…</span>}
@@ -314,6 +322,14 @@ export default function App() {
           />
 
           <EcologyPanel reload={reload} />
+
+          <GeneratePanel
+            reload={reload}
+            onHighlight={(ids) => {
+              setHighlightCluster(null);
+              setHighlight(ids ? { source: "void", ids } : null);
+            }}
+          />
 
           <CompetitorSummaryBox reload={reload} />
 
