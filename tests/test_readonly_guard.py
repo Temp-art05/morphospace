@@ -23,6 +23,8 @@ ALLOWED_CALLS = {
     # `MediaStore.put` ghi file LOCAL vào kho media, không phải HTTP
     ("cli.py", "media_add"),
     ("ingest/assets.py", "add_local"),
+    # `Table.delete` xoá vector trong LanceDB LOCAL (thay segment cũ), không phải HTTP
+    ("store/vectors.py", "replace"),
 }
 FORBIDDEN_STRINGS = (":mutate", "/update/", "/create/", "/delete/", "status=PAUSED", "/status/update")
 

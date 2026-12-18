@@ -31,3 +31,16 @@ stopped_zero_spend_days = 3    # ≥ 3 ngày liền không tiêu ⇒ dừng
 
 [decide.target_cpi]        # CPI mục tiêu (USD) theo app, tuỳ chọn
 # "com.example.game" = 1.5
+
+[perceive]                 # pipeline nhận thức (ms perceive run)
+backend = "local"          # local (model trên máy) | api (tag bằng Gemini, qua trần ngân sách) | fake (thử)
+batch_size = 8             # số creative mỗi lô khi nạp model
+hook_seconds = 3.0         # hook = max(3 s, hết cảnh đầu)
+fps_body = 1.0             # khung/giây lấy cho màu, embedding toàn video
+fps_hook = 4.0             # khung/giây trong hook
+fps_shots = 4.0            # khung/giây cho tách cảnh builtin
+max_side = 384             # cạnh dài tối đa của khung đưa vào model (giữ RAM)
+color_k = 5                # số màu chủ đạo
+kappa_threshold = 0.6      # trường tag có κ dưới ngưỡng bị bỏ
+kappa_min_n = 30           # n nhỏ hơn ⇒ chỉ ghi κ, không bỏ trường (tránh nhiễu mẫu nhỏ)
+sam_concepts = ["person", "face", "hand", "phone", "text", "button"]

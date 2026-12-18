@@ -145,6 +145,47 @@ MIGRATIONS: list[str] = [
     CREATE TABLE app_alias (source VARCHAR, ext_app_id VARCHAR, app_id VARCHAR, PRIMARY KEY (source,
     ext_app_id));
     """,
+    # 4: nhận thức (P2): cache khâu, shot/OCR/ASR, đặc trưng số, độ đồng thuận tag, bench OCR/ASR
+    """
+    CREATE TABLE perceive_run (
+        creative_id VARCHAR, stage VARCHAR, model VARCHAR, model_version VARCHAR,
+        status VARCHAR CHECK (status IN ('done', 'failed', 'skipped', 'unavailable')),
+        output JSON, error VARCHAR, duration_ms INTEGER, created_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (creative_id, stage, model, model_version)
+    );
+    CREATE TABLE shot (
+        creative_id VARCHAR, model VARCHAR, model_version VARCHAR, idx INTEGER, start_s DOUBLE, end_s DOUBLE,
+        PRIMARY KEY (creative_id, model, model_version, idx)
+    );
+    CREATE TABLE ocr_box (
+        creative_id VARCHAR, model VARCHAR, model_version VARCHAR, idx INTEGER, t_s DOUBLE,
+        text VARCHAR, confidence DOUBLE, x0 DOUBLE, y0 DOUBLE, x1 DOUBLE, y1 DOUBLE,
+        PRIMARY KEY (creative_id, model, model_version, idx)
+    );
+    CREATE TABLE asr_segment (
+        creative_id VARCHAR, model VARCHAR, model_version VARCHAR, idx INTEGER,
+        start_s DOUBLE, end_s DOUBLE, text VARCHAR, lang VARCHAR, confidence DOUBLE,
+        PRIMARY KEY (creative_id, model, model_version, idx)
+    );
+    CREATE TABLE perceive_feature (
+        creative_id VARCHAR, name VARCHAR, segment VARCHAR DEFAULT 'full', value DOUBLE, value_json JSON,
+        stage VARCHAR, model VARCHAR, model_version VARCHAR,
+        PRIMARY KEY (creative_id, name, segment, model, model_version)
+    );
+    CREATE TABLE tag_agreement (
+        run_id VARCHAR, field VARCHAR, segment VARCHAR, n INTEGER, kappa DOUBLE, agree_pct DOUBLE,
+        ref_model VARCHAR, api_model VARCHAR, created_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (run_id, field, segment)
+    );
+    CREATE TABLE tag_field_status (
+        field VARCHAR, segment VARCHAR, status VARCHAR CHECK (status IN ('active', 'dropped')), kappa DOUBLE,
+        run_id VARCHAR, updated_at TIMESTAMP DEFAULT now(), PRIMARY KEY (field, segment)
+    );
+    CREATE TABLE bench_result (
+        run_id VARCHAR, task VARCHAR CHECK (task IN ('ocr', 'asr')), model VARCHAR, model_version VARCHAR,
+        item VARCHAR, ref VARCHAR, hyp VARCHAR, cer DOUBLE, wer DOUBLE, PRIMARY KEY (run_id, item)
+    );
+    """,
 ]
 
 

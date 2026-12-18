@@ -13,6 +13,7 @@ from morphospace.decide.cli import ua_app
 from morphospace.disk import free_gb
 from morphospace.ingest.cli import ingest_app
 from morphospace.models import registry
+from morphospace.perceive.cli import perceive_app
 from morphospace.store import db, media, vectors
 
 app = typer.Typer(help="Morphospace: không gian đa chiều cho creative UA.", no_args_is_help=True)
@@ -22,6 +23,7 @@ app.add_typer(media_app, name="media")
 app.add_typer(models_app, name="models")
 app.add_typer(ingest_app, name="ingest")
 app.add_typer(ua_app, name="ua")
+app.add_typer(perceive_app, name="perceive")
 
 
 @app.command()

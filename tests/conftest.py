@@ -201,3 +201,125 @@ def make_mp4(path: Path, seconds: int = 1, size: str = "64x96") -> Path:
 
 
 Responder = Callable[[httpx.Request], httpx.Response]
+
+
+def make_color_png(
+    path: Path, regions: list[tuple[tuple[int, int, int], float]], size: tuple[int, int] = (60, 40)
+):
+    """Ảnh màu đã biết: các dải dọc theo tỉ lệ (màu RGB, phần diện tích), từ trên xuống."""
+    import numpy as np
+    from PIL import Image
+
+    w, h = size
+    arr = np.zeros((h, w, 3), dtype=np.uint8)
+    y = 0
+    for i, (rgb, frac) in enumerate(regions):
+        y1 = h if i == len(regions) - 1 else y + round(frac * h)
+        arr[y:y1] = rgb
+        y = y1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(arr, "RGB").save(path)
+    return path
+
+
+def make_cut_mp4(path: Path, colors: list[str], seg_s: float | list[float] = 0.6, size: str = "64x96",
+                 audio: bool = False) -> Path:  # fmt: skip
+    """Video ghép các đoạn màu đặc (cảnh cắt biết trước). `colors` là tên màu ffmpeg (red, 0x2040ff…)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    durs = seg_s if isinstance(seg_s, list) else [seg_s] * len(colors)
+    args = ["ffmpeg", "-v", "error", "-y"]
+    for c, d in zip(colors, durs, strict=True):
+        args += ["-f", "lavfi", "-i", f"color=c={c}:s={size}:r=10:d={d}"]
+    n = len(colors)
+    filt = "".join(f"[{i}:v]" for i in range(n)) + f"concat=n={n}:v=1:a=0[v]"
+    if audio:
+        args += ["-f", "lavfi", "-i", f"sine=frequency=440:sample_rate=16000:duration={sum(durs)}"]
+    args += ["-filter_complex", filt, "-map", "[v]"]
+    if audio:
+        args += ["-map", f"{n}:a", "-c:a", "aac", "-b:a", "32k"]
+    args += ["-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", str(path)]
+    subprocess.run(args, check=True)
+    return path
+
+
+_PNG_SPECS = [
+    [((230, 40, 30), 0.7), ((30, 60, 220), 0.3)],
+    [((250, 150, 20), 1.0)],
+    [((20, 80, 230), 0.6), ((240, 240, 240), 0.4)],
+    [((128, 128, 128), 1.0)],
+    [((10, 10, 10), 0.5), ((250, 250, 250), 0.5)],
+    [((200, 30, 120), 0.8), ((250, 220, 0), 0.2)],
+    [((30, 160, 60), 0.5), ((240, 120, 30), 0.5)],
+    [((90, 40, 160), 1.0)],
+    [((250, 250, 250), 0.88), ((230, 20, 20), 0.12)],
+    [((60, 200, 220), 0.4), ((20, 20, 60), 0.6)],
+]
+_MP4_SPECS = [
+    (["red", "green", "blue"], 0.7, False),
+    (["0xff8800", "0x0044ff"], 1.0, True),
+    (["white"], 2.0, False),
+    (["blue", "yellow", "red", "black"], 0.5, True),
+    (["purple", "orange"], 1.2, False),
+    (["0x202020", "0xe0e0e0", "0x202020"], 0.6, False),
+    (["cyan"], 1.5, True),
+    (["red", "red", "blue"], 0.8, False),
+    (["green", "magenta"], 0.9, True),
+    (["0x884400", "0x0088ff", "0xffff00"], 0.6, False),
+]
+
+
+@pytest.fixture(scope="session")
+def perceive_media(tmp_path_factory) -> list[Path]:
+    """10 PNG + 10 MP4 (cảnh cắt biết trước, vài clip có tiếng) sinh một lần cho cả phiên test."""
+    d = tmp_path_factory.mktemp("perceive_media")
+    files = [
+        make_color_png(d / f"img{i}.png", spec, size=(48 + 4 * i, 64)) for i, spec in enumerate(_PNG_SPECS)
+    ]
+    if has_ffmpeg:
+        for i, (colors, seg, audio) in enumerate(_MP4_SPECS):
+            files.append(make_cut_mp4(d / f"vid{i}.mp4", colors, seg_s=seg, audio=audio))
+    return files
+
+
+@pytest.fixture
+def perceive_env(ms_root, con, store, perceive_media):
+    """Kho tạm + 20 creative (10 ảnh + 10 video nếu có ffmpeg). Trả (cfg, con, danh sách creative_id)."""
+    ids = []
+    for p in perceive_media:
+        sha, dst = store.put(p)
+        con.execute(
+            "INSERT INTO creative (id, kind, mime, bytes, source) VALUES (?, ?, ?, ?, 'own') "
+            "ON CONFLICT DO NOTHING",
+            [sha, media.kind_of(p), store.mime(p), dst.stat().st_size],
+        )
+        ids.append(sha)
+    return ms_root, con, ids
+
+
+@pytest.fixture(scope="session")
+def _perceive_template(tmp_path_factory, perceive_media):
+    """Kho mẫu đã chạy `run_pipeline(mode=fake)` một lần (chép lại cho từng test để gate nhanh)."""
+    from morphospace.perceive import pipeline
+
+    root = tmp_path_factory.mktemp("perceive_tpl")
+    cfg = config.Config(root=root, data_dir=root / "data", models_cache=root / "models", min_free_gb=0)
+    c = db.connect(cfg.db_path)
+    st = media.MediaStore(cfg.media_dir, 0)
+    for p in perceive_media:
+        sha, dst = st.put(p)
+        c.execute("INSERT INTO creative (id, kind, mime, bytes, source) VALUES (?, ?, ?, ?, 'own')",
+                  [sha, media.kind_of(p), st.mime(p), dst.stat().st_size])  # fmt: skip
+    summary = pipeline.run_pipeline(c, cfg, stages=pipeline.build_stages("fake", cfg.perceive))
+    c.close()
+    return cfg.data_dir, summary
+
+
+@pytest.fixture
+def perceive_ran(ms_root, _perceive_template):
+    """Như perceive_env nhưng pipeline giả đã chạy xong. Trả (cfg, con, ids, summary lần chạy đầu)."""
+    src, summary = _perceive_template
+    shutil.copytree(src, ms_root.data_dir, dirs_exist_ok=True)
+    c = db.connect(ms_root.db_path)
+    ids = [r[0] for r in c.execute("SELECT id FROM creative ORDER BY id").fetchall()]
+    yield ms_root, c, ids, summary
+    c.close()
