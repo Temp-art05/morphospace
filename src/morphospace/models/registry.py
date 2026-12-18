@@ -98,6 +98,11 @@ REGISTRY: dict[str, ModelSpec] = {
             "gemini-image", "edit", "gemini-2.5-flash-image", "API", True, 0, "api", local=False,
             version="2.5-flash-image", extra="cloud", stage="edit",
         ),
+        # --- Sinh vào vùng trống (P8): viết brief bằng LLM (API, qua budget) ---
+        ModelSpec(
+            "claude-brief", "brief", "claude-sonnet-5-5", "API", True, 0, "api", local=False,
+            version="sonnet-5-5", extra="cloud", stage="brief",
+        ),
         # Bị chặn: giữ trong bảng để guard báo lý do rõ ràng
         ModelSpec(
             "flux2-klein-9b", "edit", "black-forest-labs/FLUX.2-klein-9B", "FLUX-NC", False, 18, stage="edit"

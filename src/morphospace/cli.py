@@ -8,12 +8,14 @@ import psutil
 import typer
 
 from morphospace import config as cfg
+from morphospace.bandit.cli import bandit_app
 from morphospace.budget import month_spent
 from morphospace.causal.cli import causal_app, exp_app
 from morphospace.decide.cli import ua_app
 from morphospace.disk import free_gb
 from morphospace.dynamics.cli import dynamics_app
 from morphospace.ecology.cli import ecology_app
+from morphospace.generate.cli import generate_app
 from morphospace.ingest.cli import ingest_app
 from morphospace.ingest.competitor.cli import competitor_app
 from morphospace.label.cli import label_app
@@ -39,6 +41,8 @@ app.add_typer(dynamics_app, name="dynamics")
 app.add_typer(ecology_app, name="ecology")
 app.add_typer(causal_app, name="causal")
 app.add_typer(exp_app, name="exp")
+app.add_typer(generate_app, name="generate")
+app.add_typer(bandit_app, name="bandit")
 
 
 @app.command()

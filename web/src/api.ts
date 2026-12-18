@@ -556,3 +556,91 @@ export function fetchEcologyTerrain(week: string | null, signal?: AbortSignal): 
 export function fetchEcologyReport(signal?: AbortSignal): Promise<EcologyReport> {
   return getJson<EcologyReport>("/api/ecology/report", signal);
 }
+
+// ---- Sinh vào vùng trống + bandit (P8) — chỉ đọc --------------------------------------------------------
+
+export interface GenVoid {
+  key: string;
+  geo: string;
+  near_creative_id: string;
+  x: number | null;
+  y: number | null;
+  fitness: number | null;
+  lo: number | null;
+  hi: number | null;
+  baseline: number | null;
+  rank: number;
+  rank_baseline: number | null;
+  has_storyboard: boolean;
+  candidate_id: string | null;
+  status: string | null;
+}
+
+export interface GenVoids {
+  run_id: string | null;
+  fit_run: string | null;
+  week: string | null;
+  compare: { k: number; overlap_top_k: number; spearman_fitness_baseline: number | null } | null;
+  note: string;
+  items: GenVoid[];
+  reason: string | null;
+}
+
+export interface GenCandidate {
+  id: string;
+  status: string;
+  near_creative_id: string | null;
+  creative_id: string | null;
+  fitness: number | null;
+  fitness_lo: number | null;
+  fitness_hi: number | null;
+  predicted_score: number | null;
+  score_pct: number | null;
+  score_source: string | null;
+  generator: string | null;
+  reason: string | null;
+  title: string | null;
+}
+
+export interface GenCandidates {
+  items: GenCandidate[];
+  reason: string | null;
+}
+
+export interface BanditArm {
+  arm_id: string;
+  candidate_id: string | null;
+  creative_id: string | null;
+  status: string | null;
+  succ: number | null;
+  trials: number | null;
+  post_mean: number | null;
+  post_lo: number | null;
+  post_hi: number | null;
+  p_best: number | null;
+  share: number | null;
+  budget: number | null;
+  rank: number | null;
+}
+
+export interface BanditState {
+  bandit_id: string;
+  metric: string | null;
+  run_id: string | null;
+  items: BanditArm[];
+  note: string;
+  reason: string | null;
+}
+
+export function fetchGenerateVoids(signal?: AbortSignal): Promise<GenVoids> {
+  return getJson<GenVoids>("/api/generate/voids", signal);
+}
+
+export function fetchGenerateCandidates(status: string | null, signal?: AbortSignal): Promise<GenCandidates> {
+  const qs = status ? `?${new URLSearchParams({ status }).toString()}` : "";
+  return getJson<GenCandidates>(`/api/generate/candidates${qs}`, signal);
+}
+
+export function fetchBandit(signal?: AbortSignal): Promise<BanditState> {
+  return getJson<BanditState>("/api/bandit", signal);
+}

@@ -665,3 +665,111 @@ features:
     next: generate
     cli: [ms exp new, ms exp export, ms exp import, ms exp show, ms exp list]
     web: null
+  - id: generate.voids
+    cycle_step: 8
+    title: Tìm vùng trống để làm creative mới
+    summary: >-
+      Rải điểm khắp bản đồ creative (khe giữa các nhóm, quanh creative tốt, điểm ngẫu nhiên) rồi chấm từng điểm bằng
+      mô hình sinh thái: một creative MỚI đặt ở đó sẽ sống tốt cỡ nào (sức sống nội tại trừ cạnh tranh của creative
+      mình và đối thủ đang chạy), kèm khoảng 95 %. Trả top-k vùng cách xa nhau, creative mẫu gần nhất, storyboard gợi ý
+      (nếu đã chạy ngữ pháp cảnh), và so với cách cũ "dự báo × (1 − mật độ)". Mỗi vùng thành một candidate "proposed".
+      Đây là gợi ý để thử — kết luận qua A/B (D-5).
+    inputs: [mô hình sinh thái (ms ecology fit), bản đồ hiện hành (ms space build), storyboard (ms ecology grammar, tuỳ chọn)]
+    outputs: [bảng vùng trống (fitness ± khoảng, hạng cách cũ, creative mẫu, x/y), candidate proposed, model_run]
+    prev: causal
+    next: budget
+    cli: ms generate voids
+    api: ["/api/generate/voids"]
+    web: map
+  - id: generate.brief
+    cycle_step: 8
+    title: Viết brief cho vùng trống
+    summary: >-
+      Lấy creative mẫu gần vùng nhất và đo vùng khác mẫu ở những trục nào (màu, chữ, người, điện thoại & giao diện,
+      nhịp, hook, âm thanh, cốt truyện, trau chuốt) rồi viết brief: tiêu đề, hook, ý tưởng, hình ảnh, chữ, lời kêu gọi,
+      các trục cần đổi, storyboard cho video, điều không được làm. Mặc định viết theo mẫu (miễn phí); bật Claude thì
+      tính vào ngân sách API. Không sinh video bằng AI (D-2): video chỉ có brief + storyboard cho người dựng. Brief
+      không bao giờ nhắc chủng tộc, màu da, dân tộc.
+    inputs: [candidate proposed (ms generate voids), 9 trục + tag của creative mẫu]
+    outputs: [brief JSON + prompt ảnh trong candidate, trạng thái briefed]
+    prev: causal
+    next: budget
+    cli: ms generate brief
+    web: null
+  - id: generate.draft
+    cycle_step: 8
+    title: Làm bản nháp ảnh và chấm điểm
+    summary: >-
+      Sửa ảnh mẫu theo tối đa 2 trục ảnh của brief bằng bộ sửa ảnh của bước Nhân quả (FLUX.2 klein 4B trên máy, hoặc
+      API Qwen / Gemini tính vào ngân sách; bản giả để thử), lưu thành creative "generated" có nguồn gốc, nhận thức +
+      tính trục, rồi chấm bằng mô hình dự báo (không có ảnh thì nội suy địa hình dự báo tại vị trí vùng). Đủ điểm ⇒ vào
+      hàng chờ test (queued), thấp ⇒ rejected. Creative mẫu là video ⇒ chỉ brief cho team dựng.
+    inputs: [candidate đã có brief (ms generate brief), mô hình dự báo (ms predict train)]
+    outputs: [creative generated + lineage, điểm dự báo + phân vị, trạng thái queued / rejected]
+    prev: causal
+    next: budget
+    cli: ms generate draft
+    web: null
+  - id: generate.list
+    cycle_step: 8
+    title: Hàng chờ test
+    summary: >-
+      Danh sách candidate theo trạng thái (proposed → briefed → drafted → queued / rejected → testing → done), sắp theo
+      điểm dự báo: xem nhanh cái nào sẵn sàng đưa lên test.
+    inputs: [candidate trong kho]
+    outputs: [bảng candidate (trạng thái, fitness, điểm, ảnh nháp, tiêu đề brief)]
+    prev: causal
+    next: budget
+    cli: ms generate list
+    api: ["/api/generate/candidates", "/api/generate/candidate/{id}"]
+    web: map
+  - id: bandit.suggest
+    cycle_step: 8
+    title: Chia ngân sách test (bandit)
+    summary: >-
+      Với các candidate trong hàng chờ, chia ngân sách test theo xác suất mỗi cái là tốt nhất (Thompson sampling).
+      Điểm dự báo làm điểm xuất phát (cái điểm cao được tin hơn lúc đầu), có sàn tối thiểu cho mỗi cái. Gợi ý cái nên
+      test tiếp. Bạn tự dựng test trên nền tảng (D-8). Bandit giảm chi phí test; kết luận nhân quả vẫn qua A/B (D-5).
+    inputs: [candidate queued/testing (ms generate draft), số liệu đã có để làm mốc tỉ lệ]
+    outputs: [bảng arm (P(tốt nhất), phần trăm ngân sách, USD, khoảng tin cậy tỉ lệ), candidate chuyển testing]
+    prev: causal
+    next: budget
+    cli: ms bandit suggest
+    api: ["/api/bandit"]
+    web: map
+  - id: bandit.update
+    cycle_step: 8
+    title: Nhập kết quả test cho bandit
+    summary: >-
+      Nhập kết quả test (CSV: arm, ngày, lượt hiển thị, install) hoặc lấy từ số liệu đã thu thập của creative, rồi
+      tính lại niềm tin về tỉ lệ install/lượt hiển thị của từng arm. Nhập lại cùng file không đếm đôi.
+    inputs: [CSV kết quả hoặc metric_daily (ms ingest)]
+    outputs: [quan sát bandit_obs, posterior mỗi arm]
+    prev: causal
+    next: budget
+    cli: ms bandit update
+    web: null
+  - id: bandit.show
+    cycle_step: 8
+    title: Xem trạng thái bandit
+    summary: >-
+      Các arm đang test, số đã quan sát, tỉ lệ ước lượng kèm khoảng tin cậy và lần chia ngân sách gần nhất.
+    inputs: [bandit đã chạy (ms bandit suggest)]
+    outputs: [bảng arm + chia ngân sách gần nhất]
+    prev: causal
+    next: budget
+    cli: ms bandit show
+    web: null
+  - id: generate.panel
+    cycle_step: 8
+    title: Gợi ý sinh & test
+    summary: >-
+      Khối trên bản đồ: vùng trống (bấm để tô lên bản đồ), thẻ candidate với brief tóm tắt, ảnh nháp, điểm dự báo và
+      trạng thái, bảng bandit (xác suất tốt nhất, % ngân sách). Thao tác chạy bằng lệnh ms generate / ms bandit.
+    inputs: [vùng trống, candidate, bandit trong kho]
+    outputs: [xem nhanh hàng chờ test và cách chia ngân sách]
+    prev: causal
+    next: budget
+    cli: null
+    api: ["/api/generate/voids", "/api/generate/candidates", "/api/bandit"]
+    web: map

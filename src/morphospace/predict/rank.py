@@ -182,6 +182,13 @@ class SklearnRanker:
             categorical_features=None,
             random_state=seed,
         )
+        # cột toàn NaN (vd kho chưa có trục) làm bước chia bin của HGB lỗi ⇒ thay hằng 0 khi fit (không tách
+        # được); lúc predict NaN vẫn đi nhánh thiếu như cũ
+        X = np.asarray(X, dtype=float)
+        dead = np.isnan(X).all(axis=0)
+        if dead.any():
+            X = X.copy()
+            X[:, dead] = 0.0
         self.model.fit(X, y)
 
     def predict(self, X):

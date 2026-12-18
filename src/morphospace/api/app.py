@@ -583,6 +583,12 @@ def create_app(cfg, *, text_encoder=None) -> FastAPI:
 
     ecology_api.register(app, db, current_space, check_id)
 
+    # ---- sinh vào vùng trống + bandit (P8): chỉ đọc --------------------------------------------------
+
+    from morphospace.api import generate as generate_api
+
+    generate_api.register(app, db)
+
     # ---- media ----------------------------------------------------------------------------------------
 
     def original(cid: str) -> Path:

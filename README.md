@@ -365,6 +365,52 @@ uv run ms exp show <id> | ms exp list
 - **Đọc đúng (D-5):** `ms causal effects` là ước lượng QUAN SÁT chỉ để xếp ưu tiên; kết luận nhân quả lấy từ thí nghiệm.
 - Cấu hình ở mục `[causal]` (xem `morphospace.example.toml`), ghi đè bằng `MS_CAUSAL_<TÊN>`.
 
+## Sinh vào vùng trống + bandit test
+
+```bash
+uv run ms generate voids [--geo DE] [--top-k 10] [--rank-by mean|lo]  # vùng trống (f_inv P13 ± khoảng) + so cách cũ
+uv run ms generate brief [--candidate <id> …] [--backend template|claude] # brief: creative mẫu + trục cần đổi + storyboard
+uv run ms generate draft [--candidate <id> …] [--backend fake|flux2-klein-4b|qwen-image-edit|gemini-image|none] [--no-score]
+uv run ms generate list [--status queued]                              # hàng chờ test
+uv run ms bandit suggest --budget 300 [--bandit default]               # chia ngân sách test (Thompson)
+uv run ms bandit update (--csv <kết_quả.csv> | --from-metrics)         # arm, date, impressions, installs[, clicks, spend]
+uv run ms bandit show
+```
+
+Thử nhanh trên kho mô phỏng (kho trống, `MS_DATA_DIR=<thư mục mới>`):
+
+```bash
+uv run ms ecology simulate && uv run ms ecology fit && uv run ms ecology grammar
+uv run ms label build && uv run ms predict train --backend sklearn
+uv run ms generate voids && uv run ms generate brief && uv run ms generate draft   # → candidate queued
+uv run ms bandit suggest --budget 300
+```
+
+- **Vùng trống:** điểm ứng viên phủ cả không gian Z của mô hình sinh thái (khe giữa mọi cặp motif, điểm lệch quanh
+  creative r̂ cao, điểm ngẫu nhiên trong hộp bao 2–98 %), xếp theo độ thích nghi xâm nhập f_inv (P13) — trung bình
+  hoặc cận dưới 95 % (`rank_by = "lo"`, thận trọng) — chọn top-k cách nhau ≥ `min_sep`. Không chọn geo ⇒ trung bình
+  mọi geo (`geo = "*"`). Báo kèm hạng theo cách cũ "dự báo × (1 − mật độ)", độ trùng top-k, Spearman, và hồi cứu
+  creative ra sau mốc T. Mỗi vùng ⇒ `candidate` `proposed` (id băm từ run + vùng + geo ⇒ chạy lại không trùng, không
+  lùi trạng thái). Ghi `model_run` (`generate_voids`) + `gen_void`.
+- **Brief:** creative mẫu = creative mình gần vùng nhất; Δ trục = trục ước lượng tại vùng (kNN trong Z) − trục mẫu.
+  `template` (mặc định, 0 USD) hoặc `claude` (extra `cloud`, `ANTHROPIC_API_KEY`, `budget.charge` trước mỗi lần,
+  `brief_usd`/brief). Brief chỉ dùng tag declared + tag inferred không nhạy cảm; luôn có mục cấm mô tả chủng tộc/màu
+  da/dân tộc. Video ⇒ storyboard (P13) cho team dựng, không sinh video bằng API (D-2). Cùng (candidate, backend,
+  phiên bản) ⇒ không viết lại.
+- **Bản nháp:** sửa ảnh mẫu theo ≤ `max_axes_edit` trục ảnh bằng editor P7 (trong mask, dán lại), lưu creative
+  `source='generated'` + `parent_id` + `lineage`, perceive + 9 trục. Creative mẫu là video / không có file ⇒ chỉ brief
+  (`generator = none`). `fake` vẽ ảnh tất định khi không có ảnh mẫu (chỉ để chạy thử). Ổ trống < `min_free_gb` ⇒ lưu
+  ảnh bị từ chối (`disk.ensure_free`).
+- **Chấm điểm:** ảnh nháp ⇒ ranker P4 (`score_source = ranker`), chỉ brief ⇒ nội suy địa hình dự báo tại (x, y)
+  (`terrain`); `score_pct ≥ min_score_pct` ⇒ `queued`, dưới ⇒ `rejected`; chưa train P4 ⇒ giữ `drafted`. Trạng
+  thái: `proposed → briefed → drafted → queued | rejected → testing → done`.
+- **Bandit:** Beta–Bernoulli trên IPM (hoặc CTR), prior từ phân vị điểm P4 ánh xạ sang tỉ lệ đã quan sát trong kho
+  (độ mạnh `prior_strength` lượt hiển thị), chia ngân sách ∝ P(arm tốt nhất) (Thompson / probability matching), sàn
+  `min_share`. `update` upsert theo (bandit, arm, ngày) và tính lại từ đầu ⇒ nhập lại không đếm đôi. Bandit giảm chi
+  phí test; kết luận nhân quả vẫn qua A/B của nền tảng (D-5); Morphospace không tự dựng test (D-8).
+- Web: khối "Gợi ý sinh & test" trên trang bản đồ (chỉ đọc). Cấu hình `[generate]`, `[bandit]` (xem
+  `morphospace.example.toml`), ghi đè bằng `MS_GENERATE_<TÊN>`, `MS_BANDIT_<TÊN>`.
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,

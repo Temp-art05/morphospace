@@ -331,6 +331,90 @@ def _causal(raw: dict) -> Causal:
     return c
 
 
+GENERATE_RANK_BY = ("mean", "lo")
+GENERATE_BRIEF_BACKENDS = ("template", "claude")
+GENERATE_IMAGE_BACKENDS = ("fake", "flux2-klein-4b", "qwen-image-edit", "gemini-image", "none")
+BANDIT_METRICS = ("ipm", "ctr")
+
+
+@dataclass(frozen=True)
+class Generate:
+    """Sinh vào vùng trống (P8); đọc `[generate]` trong toml, ghi đè bằng `MS_GENERATE_<TÊN>`."""
+
+    n_points: int = 400  # số điểm ứng viên phủ không gian
+    top_k: int = 10
+    rank_by: str = "mean"  # mean | lo (thận trọng: cận dưới 95 %)
+    min_sep: float = 0.5  # khoảng cách tối thiểu giữa hai vùng trả về (thang Z chuẩn hoá)
+    seed: int = 42
+    brief_backend: str = "template"  # template | claude (extra cloud, ANTHROPIC_API_KEY)
+    brief_usd: float = 0.02  # ước tính USD/brief cho budget
+    brief_max_tokens: int = 1200
+    image_backend: str = "fake"  # fake | flux2-klein-4b | qwen-image-edit | gemini-image | none
+    max_axes_edit: int = 2  # số trục ảnh được sửa trên ảnh mẫu
+    min_score_pct: float = 0.0  # phân vị điểm P4 tối thiểu để vào hàng chờ
+
+
+@dataclass(frozen=True)
+class Bandit:
+    """Bandit Thompson chia ngân sách test (P8); đọc `[bandit]`, ghi đè bằng `MS_BANDIT_<TÊN>`."""
+
+    metric: str = "ipm"  # ipm = installs/impressions | ctr = clicks/impressions
+    prior_strength: float = 2000.0  # số lượt hiển thị "giả" của prior từ điểm P4
+    min_prior: float = 1e-5  # sàn tỉ lệ kỳ vọng của prior
+    draws: int = 20000
+    seed: int = 42
+    min_share: float = 0.05  # sàn tỉ trọng ngân sách mỗi arm đang test
+    max_arms: int = 8
+
+
+def _section(cls, raw: dict, name: str):
+    kw = {}
+    for k, default in vars(cls()).items():
+        v = os.environ.get(f"MS_{name.upper()}_{k.upper()}")
+        v = raw.get(k) if v is None else v
+        if v is None:
+            continue
+        try:
+            kw[k] = type(default)(v)
+        except (TypeError, ValueError) as e:
+            raise ConfigError(f"[{name}] {k} sai kiểu: {v!r}") from e
+    return cls(**kw)
+
+
+def _choices(obj, name: str, choices: dict) -> None:
+    for k, ok in choices.items():
+        if getattr(obj, k) not in ok:
+            raise ConfigError(f"[{name}] {k} phải là {' | '.join(ok)}, nhận {getattr(obj, k)!r}")
+
+
+def _generate(raw: dict) -> Generate:
+    g = _section(Generate, raw, "generate")
+    _choices(g, "generate", {"rank_by": GENERATE_RANK_BY, "brief_backend": GENERATE_BRIEF_BACKENDS,
+                             "image_backend": GENERATE_IMAGE_BACKENDS})  # fmt: skip
+    for k in ("n_points", "top_k", "brief_max_tokens"):
+        if getattr(g, k) < 1:
+            raise ConfigError(f"[generate] {k} phải ≥ 1, nhận {getattr(g, k)}")
+    if not 0 <= g.min_score_pct <= 1:
+        raise ConfigError(f"[generate] min_score_pct phải trong [0, 1], nhận {g.min_score_pct}")
+    for k in ("min_sep", "brief_usd", "max_axes_edit"):
+        if getattr(g, k) < 0:
+            raise ConfigError(f"[generate] {k} phải ≥ 0, nhận {getattr(g, k)}")
+    return g
+
+
+def _bandit(raw: dict) -> Bandit:
+    b = _section(Bandit, raw, "bandit")
+    _choices(b, "bandit", {"metric": BANDIT_METRICS})
+    if not 0 <= b.min_share < 1:
+        raise ConfigError(f"[bandit] min_share phải trong [0, 1), nhận {b.min_share}")
+    if b.prior_strength <= 0 or not 0 < b.min_prior < 1:
+        raise ConfigError(f"[bandit] prior_strength > 0 và min_prior trong (0, 1), nhận {b.prior_strength}, "
+                          f"{b.min_prior}")  # fmt: skip
+    if b.max_arms < 2 or b.draws < 100:
+        raise ConfigError(f"[bandit] max_arms ≥ 2, draws ≥ 100, nhận {b.max_arms}, {b.draws}")
+    return b
+
+
 EU_COUNTRIES: tuple[str, ...] = (
     "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
     "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
@@ -513,6 +597,8 @@ class Config:
     dynamics: Dynamics = field(default_factory=Dynamics)
     ecology: Ecology = field(default_factory=Ecology)
     causal: Causal = field(default_factory=Causal)
+    generate: Generate = field(default_factory=Generate)
+    bandit: Bandit = field(default_factory=Bandit)
 
     @property
     def db_path(self) -> Path:
@@ -581,4 +667,6 @@ def load(root: Path | None = None) -> Config:
         dynamics=_dynamics(raw.get("dynamics", {})),
         ecology=_ecology(raw.get("ecology", {})),
         causal=_causal(raw.get("causal", {})),
+        generate=_generate(raw.get("generate", {})),
+        bandit=_bandit(raw.get("bandit", {})),
     )

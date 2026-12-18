@@ -194,3 +194,25 @@ right_grace_days = 2       # thấy trong 2 ngày cuối khung ⇒ coi như còn
 google_tc_right_grace_days = 7  # Google TC: không có is_active, last_shown cập nhật trễ ⇒ dung sai rộng hơn
 backend = "lightgbm"       # lightgbm | sklearn
 test_frac = 0.25
+
+[generate]                 # sinh vào vùng trống (ms generate voids|brief|draft|list); key Claude ở .env: ANTHROPIC_API_KEY
+n_points = 400             # số điểm ứng viên phủ không gian
+top_k = 10                 # số vùng trả về
+rank_by = "mean"           # mean | lo (thận trọng: xếp theo cận dưới 95 %)
+min_sep = 0.5              # khoảng cách tối thiểu giữa hai vùng (thang chuẩn hoá của mô hình sinh thái)
+seed = 42
+brief_backend = "template" # template (0 USD) | claude (extra cloud, tính vào ngân sách)
+brief_usd = 0.02           # ước tính USD/brief Claude (trừ ngân sách trước khi gọi)
+brief_max_tokens = 1200
+image_backend = "fake"     # fake | flux2-klein-4b | qwen-image-edit | gemini-image | none (chỉ brief)
+max_axes_edit = 2          # số trục ảnh được sửa trên ảnh mẫu
+min_score_pct = 0.0        # phân vị điểm dự báo tối thiểu để vào hàng chờ test
+
+[bandit]                   # chia ngân sách test (ms bandit suggest|update|show)
+metric = "ipm"             # ipm (installs/lượt hiển thị) | ctr
+prior_strength = 2000.0    # prior từ điểm dự báo "đáng giá" bao nhiêu lượt hiển thị
+min_prior = 1e-5           # sàn tỉ lệ kỳ vọng của prior
+draws = 20000              # số mẫu Monte Carlo cho P(tốt nhất)
+seed = 42
+min_share = 0.05           # sàn tỉ trọng ngân sách mỗi arm đang test
+max_arms = 8               # tối đa số arm test cùng lúc
