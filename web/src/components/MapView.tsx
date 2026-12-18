@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import createScatterplot from "regl-scatterplot";
 import type { MapPoint, TerrainResponse } from "../api";
-import TerrainLayer from "./TerrainLayer";
+import TerrainLayer, { type TerrainGrid } from "./TerrainLayer";
 
 type Scatterplot = ReturnType<typeof createScatterplot>;
 
@@ -12,6 +12,8 @@ interface Props {
   onSelect: (id: string | null) => void;
   terrain?: TerrainResponse | null;
   showTerrain?: boolean;
+  ecoTerrain?: TerrainGrid | null; // lớp địa hình sinh thái (P13), vẽ trên lớp dự báo
+  showEcoTerrain?: boolean;
 }
 
 const FALLBACK_COLOR = "#888888";
@@ -49,6 +51,8 @@ export default function MapView({
   onSelect,
   terrain = null,
   showTerrain = false,
+  ecoTerrain = null,
+  showEcoTerrain = false,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -205,6 +209,13 @@ export default function MapView({
   return (
     <div className="map-wrap" ref={wrapRef}>
       <TerrainLayer plot={ready ? plotRef.current : null} points={points} terrain={terrain} visible={showTerrain} />
+      <TerrainLayer
+        plot={ready ? plotRef.current : null}
+        points={points}
+        terrain={ecoTerrain}
+        visible={showEcoTerrain}
+        normalize
+      />
       <canvas ref={canvasRef} className="map-canvas" aria-label="Bản đồ creative: bấm vào một điểm để xem chi tiết" />
       {unsupported && (
         <div className="map-overlay">Trình duyệt không hỗ trợ WebGL nên không vẽ được bản đồ.</div>

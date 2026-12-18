@@ -287,6 +287,47 @@ kèm mã băm dữ liệu — cùng dữ liệu + seed ⇒ cùng kết quả. C�
 - **Đọc đúng:** đây là số liệu QUAN SÁT — nền tảng dồn tiền cho creative thắng sớm, hiệu quả giảm có thể do đổi tệp
   người xem. Dùng để xếp ưu tiên; kết luận nhân quả phải qua A/B test của nền tảng (D-5).
 
+## Sinh thái creative
+
+```bash
+uv run ms ecology simulate --scenario base --seed 0   # thị trường giả CÓ đáp án vào kho rỗng (kiểm mô hình trước)
+uv run ms ecology fit                          # hệ số chen nhau (của mình / đối thủ), nhàm, độ rộng σ ± CI 95 %
+uv run ms ecology diagnose                     # creative chết vì chạy lâu hay vì bị nhái (có CI, không chắc thì nói)
+uv run ms ecology invade --near <creative>     # chỗ trống quanh creative gốc + cụm ở điểm phân nhánh + hồi cứu
+uv run ms ecology grammar                      # thứ tự cảnh vs túi cảnh (R² CV ± CI) + storyboard đột biến
+uv run ms ecology identify                     # a_comp theo FE creative × tuần và biến công cụ (geo khác) + giả thuyết A/B
+uv run ms ecology report [--out FILE.md]       # báo cáo markdown: tham số, chẩn đoán, H1–H3 (Holm), snapshot dữ liệu
+```
+
+Mọi lệnh có `--json` và `--asof` (`--asof` chỉ đổi mốc khi `fit`; các lệnh sau đọc lần khớp mới nhất). Mỗi lần chạy
+ghi `model_run` (`ecology_fit`, `ecology_diagnose`, `ecology_invade`, `ecology_grammar`, `ecology_identify`), id là
+mã băm dữ liệu + tham số ⇒ chạy lại cùng dữ liệu cho cùng id. Lần khớp lưu ở `data/ecology/<run>/fit.joblib`. Thiếu
+dữ liệu / bản đồ ⇒ thoát mã 2 kèm lệnh cần chạy. Cấu hình ở mục `[ecology]` (xem `morphospace.example.toml`).
+
+- **Mô hình:** log hiệu quả mỗi creative × geo × tuần = sức sống riêng của creative + hiệu ứng geo − a_own·(mật độ
+  creative giống của mình) − a_comp·(mật độ creative giống của đối thủ) − w_freq·log(1 + lượt hiển thị tích luỹ /
+  10 000) − w_age·tuổi (tuần). "Giống" = nhân Gauss theo khoảng cách trên bản đồ (PCA embedding + 9 trục), độ rộng σ
+  học bằng hợp lý hồ sơ; `ard = true` học riêng σ cho khối embedding và khối trục. Khoảng tin cậy: bootstrap theo
+  creative. Mật độ đối thủ đo bằng số ngày chạy trong tuần (hoặc reach ước tính) vì không có lượt hiển thị thật.
+- **Sức sống theo vị trí** r̂(x): hồi quy Gauss trên sức sống riêng của creative ⇒ chấm được vị trí chưa có creative.
+- **Chẩn đoán:** phần giảm từ tuần đỉnh tới tuần cuối tách thành nhàm / đối thủ chen / tự chen; nhãn khi một phần
+  chiếm ≥ 60 % và cận dưới khoảng tin cậy ≥ 50 %.
+- **Xâm nhập:** độ thích nghi của creative mới (chưa có lượt hiển thị) tại vị trí x = r̂(x) + hiệu ứng geo − phần bị
+  chen ở tuần cuối; so baseline "sức sống × độ thưa". Cụm ở điểm phân nhánh = đông (≥ phân vị 90) + gradient chọn lọc
+  gần 0 + độ cong dương ⇒ nên tách hai hướng khác hẳn thay vì thêm biến thể giống. Hồi cứu (H3) khớp lại mô hình chỉ
+  trên dữ liệu trước mốc T rồi chấm creative ra sau T (CI chênh Spearman bằng bootstrap creative).
+- **Ngữ pháp cảnh:** token mỗi shot = loại cảnh (KMeans trên embedding theo shot) + có chữ/có lời + dài ngắn; shot đầu
+  chỉ đọc tag `face_visible`, `product_in_hook` (không đọc thuộc tính casting nhạy cảm). Mô hình thứ tự (n-gram +
+  túi) so với túi cảnh bằng R² CV; storyboard đột biến chấm = Δ ngữ pháp + độ thích nghi ở vị trí ước lượng.
+- **Thử ngay:** `ms init && ms ecology simulate && ms ecology fit && ms ecology report` — bảng "thật vs ước lượng" cho
+  thấy mô hình tìm lại đúng tham số tới đâu. Mô phỏng chỉ ghi vào kho rỗng (hoặc kho chỉ có mô phỏng).
+- **Web:** trang bản đồ có lớp "Địa hình sinh thái" (kéo tuần), khối "Chỗ trống để xâm nhập", "Ngữ pháp cảnh" và chẩn
+  đoán trong chi tiết creative; API `/api/ecology/{summary,invade,storyboards,terrain,report}` và
+  `/api/ecology/creative/{id}` chỉ đọc lần chạy mới nhất, cờ `stale` khi bản đồ hoặc lần khớp đã đổi.
+- **Đọc đúng (D-5):** số liệu QUAN SÁT. Nền tảng dồn tiền cho creative thắng sớm, đối thủ chọn nơi nhái theo hiệu quả
+  ⇒ hệ số chen nhau có thể lệch. `ms ecology identify` là bằng chứng phụ; kết luận nhân quả phải qua A/B test của nền
+  tảng (P7). Giả thuyết đã đăng ký trước: `docs/research/preregistration.md`.
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,
