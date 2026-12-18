@@ -25,8 +25,10 @@ ALLOWED_CALLS = {
     # `MediaStore.put` ghi file LOCAL vào kho media, không phải HTTP
     ("cli.py", "media_add"),
     ("ingest/assets.py", "add_local"),
+    ("causal/edit.py", "_save_png"),  # lưu ảnh đối chứng vào kho media LOCAL
     # `Table.delete` xoá vector trong LanceDB LOCAL (thay segment cũ), không phải HTTP
     ("store/vectors.py", "replace"),
+    ("causal/editors/qwen_api.py", "_generate"),  # API sửa ảnh (DashScope), không phải nền tảng quảng cáo
 }
 FORBIDDEN_STRINGS = (":mutate", "/update/", "/create/", "/delete/", "status=PAUSED", "/status/update")
 

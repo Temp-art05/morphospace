@@ -9,6 +9,7 @@ import typer
 
 from morphospace import config as cfg
 from morphospace.budget import month_spent
+from morphospace.causal.cli import causal_app, exp_app
 from morphospace.decide.cli import ua_app
 from morphospace.disk import free_gb
 from morphospace.dynamics.cli import dynamics_app
@@ -36,6 +37,8 @@ app.add_typer(predict_app, name="predict")
 app.add_typer(competitor_app, name="competitor")
 app.add_typer(dynamics_app, name="dynamics")
 app.add_typer(ecology_app, name="ecology")
+app.add_typer(causal_app, name="causal")
+app.add_typer(exp_app, name="exp")
 
 
 @app.command()

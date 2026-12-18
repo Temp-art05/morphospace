@@ -328,6 +328,43 @@ dữ liệu / bản đồ ⇒ thoát mã 2 kèm lệnh cần chạy. Cấu hình
   ⇒ hệ số chen nhau có thể lệch. `ms ecology identify` là bằng chứng phụ; kết luận nhân quả phải qua A/B test của nền
   tảng (P7). Giả thuyết đã đăng ký trước: `docs/research/preregistration.md`.
 
+## Nhân quả và thí nghiệm A/B
+
+```bash
+uv run ms causal effects [--genre game] [--axis color --axis text]   # θ ± CI từng trục theo dòng app + cặp nên test
+uv run ms causal edit <creative> --axis color --delta +0.3 [--backend fake|flux2-klein-4b|qwen-image-edit|gemini-image]
+uv run ms causal pairs [--status accepted|rejected]                  # cặp đối chứng + điểm rò
+uv run ms exp new --pair <gốc>:<đã_sửa> --network meta [--metric ipm|ctr] [--hypothesis "…"]
+uv run ms exp export <id> --out <thư_mục>                            # 2 file creative + manifest_<mạng>.csv + README
+uv run ms exp import <kết_quả.csv>                                   # experiment_id, arm, impressions, installs[, clicks, spend, date]
+uv run ms exp show <id> | ms exp list
+```
+
+- **Hiệu ứng (DML):** đơn vị = creative × adset × tuần (mọi geo cộng, ≥ `min_impressions`), outcome = log IPM (hoặc
+  log CTR) làm trơn. Mỗi (dòng app, trục): Double ML PLR (`doubleml`, learner HistGradientBoosting mặc định), kiểm
+  soát 8 trục còn lại + chất lượng + log spend + network + tuần, sai số theo cụm creative, kèm RV (độ nhạy với nhiễu
+  ẩn). Log spend có thể là "bad control" (nền tảng dồn spend cho creative đang thắng) ⇒ thêm lý do chỉ xếp ưu tiên.
+  Ít dữ liệu ⇒ `insufficient`, không đoán. `--estimator econml` cần `uv sync --extra causal`. Ghi `model_run`
+  (`causal_effects`), `causal_effect`, `causal_suggestion`. Ưu tiên cặp = P(|β|·|δ| > `min_lift`) với β ~ N(θ, se²).
+- **Sửa creative:** chỉ ảnh tĩnh, trục `color` (nền), `text` (chữ/nút), `people` (người), `device_ui` (điện thoại),
+  `polish` (cả khung trừ chữ); video và trục `pace/hook/audio/narrative` ⇒ từ chối, viết brief (P8). Mask lấy từ khâu
+  segment của P2; kết quả editor được dán lại CHỈ trong mask (viền mềm `feather_px` phía trong) ⇒ ngoài mask y nguyên.
+  Ảnh mới vào kho (`source='counterfactual'`, `parent_id`, `lineage`), được perceive + tính trục lại rồi kiểm rò:
+  embedding thị giác ngoài mask, điểm ảnh ngoài mask, tag ngoài trục, trục khác (vượt `axis_tol`). Điểm rò >
+  `leak_max` ⇒ `rejected`, không dùng được cho thí nghiệm. Ảnh sửa không khác ảnh gốc pixel nào ⇒ từ chối, không tạo cặp.
+- **Backend sửa ảnh:** `fake` (tất định, mặc định), `flux2-klein-4b` (FLUX.2 klein 4B, Apache-2.0, diffusers trên MPS:
+  `uv sync --extra edit`, ~8 GB weights, cần ổ trống > `min_free_gb` + 8 GB), `qwen-image-edit` (Alibaba Model Studio,
+  key `DASHSCOPE_API_KEY`), `gemini-image` (key `GEMINI_API_KEY`, extra `cloud`). API trừ ngân sách TRƯỚC mỗi lần gọi
+  (`edit_usd`/ảnh). FLUX.2 klein 9B (licence phi thương mại) bị registry chặn.
+- **Thí nghiệm:** Morphospace không tạo test trên nền tảng (D-8): `export` chỉ ghi file, bạn tự dựng A/B. `import`
+  upsert theo (thí nghiệm, arm, ngày) ⇒ nhập lại không đếm đôi; mỗi arm chỉ giữ một dạng số liệu (tổng không ngày
+  HOẶC theo ngày): nhập dạng kia thì thay dạng cũ (có báo), một file trộn hai dạng cho cùng arm bị từ chối; Beta-Binomial mỗi arm ⇒ P(B > A), lift log (CI 95 %);
+  `decided` khi P ≥ `prob_decide` (hoặc ≤ 1 − ngưỡng) và mỗi arm ≥ `min_exp_impressions` lượt. Posterior hiệu ứng mỗi
+  đơn vị trục (`causal_posterior`) = prior DML N(θ, √(se² + τ²)) (τ = `prior_tau`, vì se không chứa nhiễu chưa đo ⇒
+  A/B mới quyết; chưa có DML ⇒ N(0, 1)) + mọi thí nghiệm của (dòng, trục, chỉ số), tính lại từ đầu.
+- **Đọc đúng (D-5):** `ms causal effects` là ước lượng QUAN SÁT chỉ để xếp ưu tiên; kết luận nhân quả lấy từ thí nghiệm.
+- Cấu hình ở mục `[causal]` (xem `morphospace.example.toml`), ghi đè bằng `MS_CAUSAL_<TÊN>`.
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,

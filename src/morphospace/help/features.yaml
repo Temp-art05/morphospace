@@ -619,3 +619,49 @@ features:
     cli: ms ecology report
     api: ["/api/ecology/report"]
     web: map
+  # ---- ⑦ Nhân quả & thí nghiệm (P7) ----
+  - id: causal.effects
+    cycle_step: 7
+    title: Trục nào làm IPM tăng (ước lượng quan sát)
+    summary: >-
+      Với từng dòng app, ước lượng mỗi trục creative (màu, chữ, người, máy & giao diện, trau chuốt…) làm IPM (hoặc
+      CTR) tăng hay giảm bao nhiêu, sau khi trừ ảnh hưởng của các trục khác, chất lượng, ngân sách và tuần (Double ML,
+      sai số theo creative). Kèm độ nhạy (RV: nhiễu ẩn phải mạnh cỡ nào mới xoá được kết quả). Rồi xếp hạng cặp nên
+      A/B test: creative ảnh tiêu nhiều, đổi trục nào, đổi bao nhiêu. Đây là số QUAN SÁT chỉ để chọn thứ nên thử
+      trước — kết luận nhân quả phải qua A/B (D-5).
+    inputs: [số liệu ngày theo creative (ms ingest), 9 trục creative (ms space build), dòng app (bảng app)]
+    outputs: [bảng hiệu ứng θ ± CI theo dòng × trục, danh sách cặp nên test có độ ưu tiên, model_run]
+    prev: dynamics
+    next: generate
+    cli: ms causal effects
+    web: null
+  - id: causal.edit
+    cycle_step: 7
+    title: Tạo cặp creative chỉ khác một trục
+    summary: >-
+      Sửa một creative ảnh đúng MỘT trục (vd nền rực hơn 0.3), chỉ trong vùng tìm được bằng tách vùng (nền, chữ/nút,
+      người, điện thoại), rồi dán lại đúng vùng đó nên phần còn lại giữ nguyên. Ảnh mới được tag lại và kiểm "rò": nhìn
+      tổng thể ngoài vùng, điểm ảnh ngoài vùng, tag và các trục khác có bị đổi theo không. Rò quá ngưỡng ⇒ loại cặp.
+      Sửa bằng FLUX.2 klein 4B trên máy hoặc API Qwen-Image-Edit / Gemini (tính vào ngân sách); model cấm thương mại bị
+      chặn. Video và trục chỉ có ở video (nhịp, hook, âm thanh, cốt truyện) không sửa được: viết brief ở bước Sinh.
+    inputs: [creative ảnh trong kho, mask của bước Nhận thức (ms perceive run)]
+    outputs: [creative đối chứng (source counterfactual), cặp cf_pair accepted/rejected + điểm rò]
+    prev: dynamics
+    next: generate
+    cli: [ms causal edit, ms causal pairs]
+    web: null
+  - id: causal.experiments
+    cycle_step: 7
+    title: Sổ thí nghiệm A/B
+    summary: >-
+      Đăng ký thí nghiệm từ một cặp đã qua kiểm rò (A = gốc, B = đã sửa), xuất gói gồm 2 file creative, manifest CSV và
+      hướng dẫn dựng test cho từng mạng (Meta A/B test, TikTok Split Test, Google Experiments…). Morphospace không tự
+      tạo test trên nền tảng (D-8): bạn tự dựng, xong xuất kết quả CSV rồi nhập lại. Mỗi lần nhập tính P(B tốt hơn A),
+      mức chênh (log) kèm khoảng tin cậy, và cập nhật hiểu biết về hiệu ứng của trục (gộp ước lượng quan sát làm điểm
+      xuất phát với mọi thí nghiệm đã có). Nhập lại cùng file không đếm đôi. Đủ chắc và đủ lượt hiển thị ⇒ "decided".
+    inputs: [cặp đối chứng accepted (ms causal edit), file kết quả CSV từ nền tảng]
+    outputs: [thí nghiệm draft → exported → running → decided, gói file A/B, P(B > A), posterior hiệu ứng theo trục]
+    prev: dynamics
+    next: generate
+    cli: [ms exp new, ms exp export, ms exp import, ms exp show, ms exp list]
+    web: null
