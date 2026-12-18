@@ -1,0 +1,3 @@
+{"code": 200, "msg": "success", "data": {"total": 3, "page": 2, "limit": 2, "list": [
+  {"campaign_id": 103, "campaign_name": "Camp C", "package_name": "com.example.c"}
+]}}

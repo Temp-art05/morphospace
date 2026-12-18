@@ -1,0 +1,6 @@
+{"code": 0, "message": "OK", "data": {"list": [
+  {"ad_id": "tad_1", "ad_name": "Shared image", "adgroup_id": "tg_1", "operation_status": "ENABLE",
+   "image_ids": ["timg_1"], "video_id": null},
+  {"ad_id": "tad_2", "ad_name": "Video", "adgroup_id": "tg_1", "operation_status": "ENABLE",
+   "image_ids": [], "video_id": "tvid_1"}],
+  "page_info": {"page": 1, "total_page": 1}}}

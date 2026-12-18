@@ -19,12 +19,21 @@ class Budget:
 
 
 @dataclass(frozen=True)
+class Ingest:
+    lookback_days: int = 3  # ghi đè số liệu mấy ngày gần nhất (mạng sửa số muộn)
+    near_dup_max_distance: int = 6  # ngưỡng Hamming dHash để gợi ý gộp gần trùng
+    default_since_days: int = 30  # lần kéo đầu tiên lùi bao nhiêu ngày
+    http_max_retries: int = 5
+
+
+@dataclass(frozen=True)
 class Config:
     root: Path
     data_dir: Path
     models_cache: Path
     min_free_gb: float = 15.0
     budget: Budget = field(default_factory=Budget)
+    ingest: Ingest = field(default_factory=Ingest)
 
     @property
     def db_path(self) -> Path:
@@ -70,6 +79,18 @@ def load(root: Path | None = None) -> Config:
     budget = Budget(
         monthly_usd=float(os.environ.get("MS_BUDGET_USD") or raw.get("budget", {}).get("monthly_usd", 50.0))
     )
+    ing = raw.get("ingest", {})
+    ingest = Ingest(
+        **{
+            k: int(os.environ.get(f"MS_INGEST_{k.upper()}") or ing.get(k, default))
+            for k, default in vars(Ingest()).items()
+        }
+    )
     return Config(
-        root=root, data_dir=data_dir, models_cache=models_cache, min_free_gb=min_free, budget=budget
+        root=root,
+        data_dir=data_dir,
+        models_cache=models_cache,
+        min_free_gb=min_free,
+        budget=budget,
+        ingest=ingest,
     )

@@ -1,0 +1,8 @@
+{"code": 0, "message": "OK", "data": {"list": [
+  {"dimensions": {"ad_id": "tad_1", "stat_time_day": "2026-12-01 00:00:00"},
+   "metrics": {"spend": "5.00", "impressions": "500", "clicks": "10", "app_install": "4", "conversion": "4"}},
+  {"dimensions": {"ad_id": "tad_2", "stat_time_day": "2026-12-01 00:00:00"},
+   "metrics": {"spend": "8.00", "impressions": "900", "clicks": "18", "app_install": "6", "video_watched_2s": "300",
+               "video_views_p25": "250", "video_views_p50": "150", "video_views_p75": "90", "video_views_p100": "40",
+               "video_play_actions": "700"}}],
+  "page_info": {"page": 1, "total_page": 1}}}

@@ -1,0 +1,9 @@
+{"code": 200, "msg": "success", "data": {"total": 2, "page": 1, "limit": 50, "list": [
+  {"creative_set_name": "Set A", "offer_id": 201, "creatives": [
+    {"creative_md5": "md5img1", "creative_name": "a.png", "creative_type": "IMAGE", "url": "https://cdn.mintegral.test/a.png"},
+    {"creative_md5": "md5vid1", "creative_name": "v.mp4", "creative_type": "VIDEO", "url": "https://cdn.mintegral.test/v.mp4"}
+  ]},
+  {"creative_set_name": "Set B", "offer_id": 201, "creatives": [
+    {"creative_md5": "md5img1", "creative_name": "a.png", "creative_type": "IMAGE", "url": "https://cdn.mintegral.test/a.png"}
+  ]}
+]}}

@@ -1,0 +1,5 @@
+[{"results": [
+  {"asset": {"id": "5001", "type": "IMAGE", "name": "shared.png",
+             "imageAsset": {"fullSize": {"url": "https://tpc.googlesyndication.test/simgad/5001", "widthPixels": 32}}}},
+  {"asset": {"id": "5002", "type": "YOUTUBE_VIDEO", "name": "Hook video",
+             "youtubeVideoAsset": {"youtubeVideoId": "ytFAKE0001"}}}]}]

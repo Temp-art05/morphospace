@@ -1,0 +1,4 @@
+{"code": 200, "count": 1, "results": [
+  {"day": "2026-12-02", "campaign_id_external": "cmp_1", "campaign": "Camp 1", "creative_set_id": "cs_1",
+   "creative_set": "Set 1", "country": "us", "cost": "7.25", "impressions": "700", "clicks": "14", "conversions": "3"}
+]}
