@@ -1,0 +1,49 @@
+# Registry trợ giúp (Quy tắc 13): mỗi tính năng/lệnh có một mục. P3 dựng loader + test kiểm schema.
+# Chu trình: ① Thu thập → ② Nhận thức → ③ Không gian → ④ Nhãn & dự báo → ⑤ Đối thủ → ⑥ Động lực & sinh thái →
+# ⑦ Nhân quả & thí nghiệm → ⑧ Sinh & test → ⑨ Ngân sách & geo → ⑩ Quyết định & học lại.
+features:
+  - id: perceive.run
+    cycle_step: 2
+    title: Nhận thức creative
+    summary: >-
+      Máy "xem" từng creative: tách cảnh, tìm hook 3 giây đầu, đọc chữ và lời, đo màu, độ nét,
+      chỗ mắt nhìn, rồi gắn tag theo schema cố định và tính embedding. Phần đã có thì bỏ qua.
+    inputs: [creative trong kho (ms ingest / ms media add)]
+    outputs: [tag (source inferred + model + version), embedding full/hook/shot, đặc trưng màu/nhịp/chữ/chất lượng]
+    prev: ingest
+    next: space
+    cli: ms perceive run
+    web: null
+  - id: perceive.status
+    cycle_step: 2
+    title: Trạng thái nhận thức
+    summary: Bảng từng khâu × số creative xong / bỏ qua / lỗi / chưa dùng được (thiếu thư viện hoặc model).
+    inputs: [kết quả ms perceive run]
+    outputs: [bảng khâu × trạng thái + lỗi mẫu]
+    prev: ingest
+    next: space
+    cli: ms perceive status
+    web: null
+  - id: perceive.kappa
+    cycle_step: 2
+    title: Độ tin của tag (κ)
+    summary: >-
+      Lấy mẫu 5 % creative, nhờ model API gắn tag lại, so với tagger trên máy bằng Cohen κ. Trường nào hai bên
+      không đồng ý (κ < 0,6) thì thôi dùng, để trục phía sau không dựa trên tag nhiễu. Cần đo ít nhất 30 creative
+      mới bỏ trường (ít hơn thì chỉ ghi κ tạm). Có trần ngân sách.
+    inputs: [tag local, key API trong .env, ngân sách tháng]
+    outputs: [bảng κ theo trường, trường bị bỏ]
+    prev: ingest
+    next: space
+    cli: ms perceive kappa
+    web: null
+  - id: perceive.bench
+    cycle_step: 2
+    title: Đo OCR/ASR tiếng Việt
+    summary: Đo tỉ lệ lỗi ký tự (CER) và lỗi từ (WER) của model đọc chữ / nghe lời trên thư mục mẫu có nhãn.
+    inputs: [thư mục ảnh hoặc audio + nhãn .txt / labels.tsv]
+    outputs: [CER, WER, 5 mẫu tệ nhất]
+    prev: ingest
+    next: space
+    cli: ms perceive bench
+    web: null

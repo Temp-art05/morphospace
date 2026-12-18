@@ -114,6 +114,44 @@ uv run ms ua status --app com.example.game --geo VN --days 7  # campaign × geo:
 | AdMob | `ADMOB_CLIENT_ID`, `ADMOB_CLIENT_SECRET`, `ADMOB_REFRESH_TOKEN` (scope `admob.readonly`), `ADMOB_PUBLISHER_ID` (`pub-…`) |
 | Firebase BigQuery | `GOOGLE_CLOUD_PROJECT`, `FIREBASE_BQ_DATASET` (`analytics_<id>`) + đăng nhập `gcloud auth application-default login`. BigQuery tính tiền theo byte quét: mỗi truy vấn chạy thử (dry run) và đi qua trần `budget` |
 
+## Nhận thức (pipeline từng creative)
+
+```bash
+uv run ms perceive run --backend fake          # thử khung pipeline, không cần model
+uv sync --extra perceive --extra mlx --extra ocr   # rồi tự tải model (xem dưới)
+uv run ms perceive run                         # mặc định backend local; phần đã có trong cache được bỏ qua
+uv run ms perceive run --stages color,quality --creative <sha>   # chỉ vài khâu / vài creative
+uv run ms perceive run --force                 # bỏ cache, tính lại
+uv run ms perceive status                      # bảng khâu × done/skipped/failed/unavailable
+uv run ms perceive kappa --sample 0.05 --provider gemini --dry-run   # ước chi phí đo κ
+uv run ms perceive kappa --sample 0.05 --provider gemini             # đo κ, trường κ < 0,6 bị bỏ (chỉ khi n ≥ 30, đổi bằng --min-n)
+uv run ms perceive bench ocr data/bench/ocr   # CER/WER trên thư mục mẫu + nhãn (.txt hoặc labels.tsv)
+```
+
+- Khâu theo thứ tự: tách cảnh → OCR/ASR → hook → segment → embedding (semantic/visual/multimodal/audio) → màu, saliency,
+  chất lượng → tagger. Mỗi lần chỉ nạp **một** model (nạp → chạy lô → giải phóng) để vừa RAM 16 GB.
+- Cache theo `(creative, khâu, model, version)`: chạy lại không tính lại; đổi version một model thì chỉ khâu đó và các khâu
+  phía sau phụ thuộc nó được tính lại.
+- Thiếu thư viện/model ⇒ khâu đó ghi `unavailable` kèm lệnh `uv sync --extra …` cần chạy; không tự dùng dữ liệu giả.
+- Màu (OKLab k-means, độ rực, tương phản, nóng/lạnh), nhịp dựng, hook, saliency (spectral residual) và chất lượng kỹ thuật
+  (heuristic, chỉ làm biến kiểm soát) chạy không cần model.
+- Tag theo schema cố định `perceive/tag_schema.py` (enum + confidence). Không có trường chủng tộc/màu da/dân tộc loại inferred;
+  casting chỉ `declared`.
+
+| Khâu | Model | Extra | Dung lượng |
+|---|---|---|---|
+| Tách cảnh | TransNetV2 (không cài ⇒ PySceneDetect ⇒ histogram builtin) | `perceive` | 0,03 GB |
+| OCR | PP-OCRv6 | `ocr` | 0,2 GB |
+| ASR | whisper large-v3-turbo (MLX) | `mlx` | 1,6 GB |
+| Embedding | SigLIP 2 so400m · DINOv3 ViT-L · Qwen3-VL-Embedding-2B | `perceive` | 1,7 + 1,2 + 4,4 GB |
+| Âm thanh | LAION-CLAP (transformers) | `perceive` | 0,8 GB |
+| Segment | SAM 3.1 (MLX) | `mlx` | 0,9 GB |
+| Tagger | Qwen3.5-9B 4-bit (MLX); `--backend api`: Gemini Flash | `mlx` / `cloud` | 5,5 GB |
+| Chất lượng / saliency | Q-Align / Brand Attention: **chặn** tới khi xác minh licence ⇒ dùng heuristic builtin | — | — |
+
+Tổng ~11,4 GB cho perception + 5,5 GB tagger. Weights tải vào `models_cache` (đặt ra ổ ngoài được); mỗi lần tải đều kiểm
+`min_free_gb` trước. DINOv3 và SAM 3.1 trên Hugging Face cần đăng nhập và chấp nhận licence trước.
+
 ## Nguyên tắc
 
 - **Không suy ra chủng tộc từ khuôn mặt** (EU AI Act, Điều 5(1)(g)). Thông tin casting do team khai báo và được ghi `source = declared`.
@@ -128,4 +166,5 @@ Nghiên cứu chọn model: `docs/research/models-2026-12.md`.
 ```bash
 uv run ruff check && uv run pytest -q
 uv run pytest -m network     # gọi API thật khi .env có key (gate bỏ qua)
+uv run pytest -m model       # chạy backend model thật khi đã có weights (gate bỏ qua)
 ```
