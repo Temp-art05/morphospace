@@ -323,3 +323,62 @@ def perceive_ran(ms_root, _perceive_template):
     ids = [r[0] for r in c.execute("SELECT id FROM creative ORDER BY id").fetchall()]
     yield ms_root, c, ids, summary
     c.close()
+
+
+# ---- P3: kho không gian tổng hợp (60 creative, 3 blob) ---------------------------------------------
+
+
+def _tpl_config(root: Path) -> config.Config:
+    return config.Config(root=root, data_dir=root / "data", models_cache=root / "models", min_free_gb=0)
+
+
+@pytest.fixture(scope="session")
+def _space_raw_tpl(tmp_path_factory):
+    """Kho tổng hợp chưa build không gian (dựng một lần cho cả phiên)."""
+    from space_fixture import make_space_store
+
+    root = tmp_path_factory.mktemp("space_raw")
+    cfg = _tpl_config(root)
+    c = db.connect(cfg.db_path)
+    fx = make_space_store(cfg, c, root / "src")
+    c.close()
+    return cfg, fx
+
+
+@pytest.fixture(scope="session")
+def _space_built_tpl(tmp_path_factory, _space_raw_tpl):
+    """Kho tổng hợp đã `build` (UMAP fit một lần cho cả phiên: numba JIT chậm)."""
+    from morphospace.space import store as space_store
+    from morphospace.store import vectors
+
+    src, fx = _space_raw_tpl
+    root = tmp_path_factory.mktemp("space_built")
+    cfg = _tpl_config(root)
+    shutil.copytree(src.data_dir, cfg.data_dir)
+    c = db.connect(cfg.db_path)
+    report = space_store.build(cfg, c, vectors.connect(cfg.vectors_dir))
+    c.close()
+    return cfg, fx, report
+
+
+def _copy_store(src_cfg, ms_root):
+    shutil.copytree(src_cfg.data_dir, ms_root.data_dir, dirs_exist_ok=True)
+    return db.connect(ms_root.db_path)
+
+
+@pytest.fixture
+def space_raw(ms_root, _space_raw_tpl):
+    """(cfg, con, fx): bản sao kho tổng hợp chưa build, riêng cho từng test."""
+    src, fx = _space_raw_tpl
+    c = _copy_store(src, ms_root)
+    yield ms_root, c, fx
+    c.close()
+
+
+@pytest.fixture
+def space_built(ms_root, _space_built_tpl):
+    """(cfg, con, fx, report): bản sao kho đã build, riêng cho từng test."""
+    src, fx, report = _space_built_tpl
+    c = _copy_store(src, ms_root)
+    yield ms_root, c, fx, report
+    c.close()

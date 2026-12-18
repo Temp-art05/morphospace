@@ -136,3 +136,16 @@ def test_qwen_tagger(real_cfg, frames):
     finally:
         e.unload()
     assert tag_schema.validate(out, source="inferred", segment="full")
+
+
+def test_siglip2_text_shares_space_with_images(real_cfg):
+    """P3: tìm bằng chữ — ảnh đỏ gần "a red image" hơn "a blue image"."""
+    from PIL import Image
+
+    enc = engine(real_cfg, "siglip2", "Siglip2Encoder")
+    red = np.asarray(Image.new("RGB", (64, 64), (230, 20, 20)))[None]
+    img = enc.encode_images(red)[0]
+    txt = enc.encode_text(["a red image", "a blue image"])
+    assert txt.shape == (2, enc.dim) and np.allclose(np.linalg.norm(txt, axis=1), 1, atol=1e-3)
+    assert float(txt[0] @ img) > float(txt[1] @ img)
+    enc.unload()

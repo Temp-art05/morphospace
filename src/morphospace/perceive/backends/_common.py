@@ -61,11 +61,16 @@ class EngineBase:
         return p
 
     def pretrained(self, spec: registry.ModelSpec, loader, **kw):
-        """`loader` kiểu `from_pretrained`: thử cache local trước (không canh ổ); thiếu mới canh ổ rồi tải."""
+        """`loader` kiểu `from_pretrained`: thử cache local trước (không canh ổ); thiếu mới canh ổ rồi tải.
+
+        `opts["offline"]=True` (đường serve): không bao giờ tải, thiếu weights ⇒ BackendUnavailable.
+        """
         try:
             return loader(spec.hf_id, local_files_only=True, **kw)
-        except Exception:
-            pass
+        except Exception as e:
+            if self.opts.get("offline"):
+                msg = f"chưa có weights {self.key} trong cache (chạy `ms models pull {self.key}`)"
+                raise BackendUnavailable(msg) from e
         self.ensure_disk(spec)
         return loader(spec.hf_id, **kw)
 

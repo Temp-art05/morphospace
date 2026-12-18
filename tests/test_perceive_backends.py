@@ -408,3 +408,17 @@ def test_cached_whisper_skips_disk_check(cfg, monkeypatch):
     e = make("whisper_mlx", "WhisperMlx", cfg)
     e.load()
     assert ("disk",) not in log and log[0][0] == "weights"
+
+
+def test_offline_never_downloads_weights(cfg, monkeypatch):
+    """Serve (`offline=True`): thiếu weights ⇒ BackendUnavailable + hint pull; không canh ổ, không tải."""
+    log: list = []
+    monkeypatch.setattr(disk, "ensure_free", lambda *a, **k: log.append(("disk",)))
+    monkeypatch.setitem(sys.modules, "torch", _fake_torch())
+    monkeypatch.setitem(sys.modules, "transformers", _fake_transformers(log))
+    from morphospace.space import search
+
+    enc = search.text_encoder_for(cfg, "semantic", "siglip2", 1152)
+    with pytest.raises(base.BackendUnavailable, match="ms models pull siglip2"):
+        enc.load()
+    assert log == []

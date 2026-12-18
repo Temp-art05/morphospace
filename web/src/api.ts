@@ -1,0 +1,241 @@
+// Hàm gọi API có kiểu. Mọi lỗi HTTP ném ApiError kèm detail/hint từ JSON của server.
+
+export interface SpaceInfo {
+  id: string;
+  method: string;
+  n: number;
+  created_at: string;
+}
+
+export interface MapPoint {
+  id: string;
+  x: number;
+  y: number;
+  cluster: number | null;
+  density: number | null;
+  kind: string;
+  source: string | null;
+  app_id: string | null;
+  color: string;
+}
+
+export interface LegendItem {
+  value: string | number | null; // null = nhiễu / không rõ
+  label: string;
+  color: string;
+}
+
+export interface Legend {
+  type: "category" | "continuous";
+  items?: LegendItem[];
+  min?: number;
+  max?: number;
+  label: string;
+  missing_color?: string;
+}
+
+export interface PointsResponse {
+  space: SpaceInfo | null;
+  points: MapPoint[];
+  legend: Legend | null; // null khi chưa có bản đồ
+  hint: string | null;
+}
+
+export interface AxisDef {
+  name: string;
+  title: string;
+}
+
+export interface AxesResponse {
+  version: string;
+  axes: AxisDef[];
+}
+
+export interface TagEntry {
+  field: string;
+  value: unknown;
+  source: string | null;
+  model: string | null;
+  confidence: number | null;
+}
+
+export interface AxisValue {
+  name: string;
+  title: string;
+  value: number | null;
+  reason: string | null;
+  inputs: Record<string, unknown>;
+}
+
+export interface NetworkMetrics {
+  network: string;
+  spend: number | null;
+  impressions: number | null;
+  clicks: number | null;
+  installs: number | null;
+}
+
+export interface Metrics {
+  spend: number | null;
+  impressions: number | null;
+  clicks: number | null;
+  installs: number | null;
+  ctr: number | null;
+  cpi: number | null;
+  ipm: number | null;
+  by_network: NetworkMetrics[];
+}
+
+export interface CreativeDetail {
+  id: string;
+  kind: string;
+  source: string | null;
+  mime: string | null;
+  width: number | null;
+  height: number | null;
+  duration_s: number | null;
+  created_at: string | null;
+  thumb_url: string;
+  proxy_url: string;
+  point: { x: number; y: number; cluster: number | null; density: number | null; space_id: string } | null;
+  tags: Record<string, TagEntry[]>;
+  axes: AxisValue[];
+  metrics: Metrics;
+  apps: { id: string; name: string | null }[];
+}
+
+export interface SearchResult {
+  id: string;
+  score: number;
+  x: number | null; // null nếu creative chưa nằm trên bản đồ hiện hành
+  y: number | null;
+}
+
+export interface SearchResponse {
+  results: SearchResult[];
+  hint?: string;
+}
+
+export interface HelpEntry {
+  id: string;
+  cycle_step: number;
+  title: string;
+  summary: string;
+  inputs: string[];
+  outputs: string[];
+  prev: string | null;
+  next: string | null;
+  cli: string[];
+  api: string[];
+  web: string | null;
+}
+
+export interface CycleStep {
+  step: number;
+  key: string;
+  title: string;
+}
+
+export interface CycleResponse {
+  steps: CycleStep[];
+}
+
+export class ApiError extends Error {
+  status: number;
+  detail: string;
+  hint: string | null;
+
+  constructor(status: number, detail: string, hint: string | null) {
+    super(detail);
+    this.name = "ApiError";
+    this.status = status;
+    this.detail = detail;
+    this.hint = hint;
+  }
+}
+
+function asText(v: unknown): string {
+  if (typeof v === "string") return v;
+  if (v == null) return "";
+  try {
+    return JSON.stringify(v);
+  } catch {
+    return String(v);
+  }
+}
+
+async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { Accept: "application/json" }, signal });
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+    throw new ApiError(0, "Không kết nối được tới server. Kiểm tra `ms serve` còn chạy không.", null);
+  }
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    let hint: string | null = null;
+    try {
+      const body = (await res.json()) as { detail?: unknown; hint?: unknown };
+      if (body.detail != null) detail = asText(body.detail);
+      if (body.hint != null) hint = asText(body.hint);
+    } catch {
+      /* thân không phải JSON */
+    }
+    throw new ApiError(res.status, detail, hint);
+  }
+  return (await res.json()) as T;
+}
+
+export interface AxisRange {
+  name: string;
+  lo: number;
+  hi: number;
+}
+
+export function fetchPoints(colorBy: string, filters: AxisRange[], signal?: AbortSignal): Promise<PointsResponse> {
+  const qs = new URLSearchParams();
+  qs.set("color_by", colorBy);
+  for (const f of filters) qs.append("filter", `${f.name}:${f.lo}:${f.hi}`);
+  return getJson<PointsResponse>(`/api/points?${qs.toString()}`, signal);
+}
+
+export function fetchAxes(): Promise<AxesResponse> {
+  return getJson<AxesResponse>("/api/axes");
+}
+
+export function fetchCreative(id: string, signal?: AbortSignal): Promise<CreativeDetail> {
+  return getJson<CreativeDetail>(`/api/creative/${encodeURIComponent(id)}`, signal);
+}
+
+export function searchText(q: string, k = 20): Promise<SearchResponse> {
+  const qs = new URLSearchParams({ q, k: String(k) });
+  return getJson<SearchResponse>(`/api/search?${qs.toString()}`);
+}
+
+export function fetchSimilar(id: string, k = 20): Promise<SearchResponse> {
+  return getJson<SearchResponse>(`/api/similar/${encodeURIComponent(id)}?k=${k}`);
+}
+
+const helpCache = new Map<string, Promise<HelpEntry>>();
+let cycleCache: Promise<CycleResponse> | null = null;
+
+export function fetchHelp(id: string): Promise<HelpEntry> {
+  let p = helpCache.get(id);
+  if (!p) {
+    p = getJson<HelpEntry>(`/api/help/${encodeURIComponent(id)}`);
+    p.catch(() => helpCache.delete(id));
+    helpCache.set(id, p);
+  }
+  return p;
+}
+
+export function fetchCycle(): Promise<CycleResponse> {
+  if (!cycleCache) {
+    cycleCache = getJson<CycleResponse>("/api/help/cycle");
+    cycleCache.catch(() => {
+      cycleCache = null;
+    });
+  }
+  return cycleCache;
+}

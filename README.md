@@ -152,6 +152,46 @@ uv run ms perceive bench ocr data/bench/ocr   # CER/WER trên thư mục mẫu +
 Tổng ~11,4 GB cho perception + 5,5 GB tagger. Weights tải vào `models_cache` (đặt ra ổ ngoài được); mỗi lần tải đều kiểm
 `min_free_gb` trước. DINOv3 và SAM 3.1 trên Hugging Face cần đăng nhập và chấp nhận licence trước.
 
+## Không gian và bản đồ
+
+Mỗi creative được đặt lên một bản đồ 2D: gần nhau = giống nhau (theo hình và theo 9 trục dễ hiểu). Bản đồ cố định;
+creative mới được thêm vào mà không xê dịch điểm cũ.
+
+```bash
+uv run ms perceive run                        # cần embedding + tag trước (thử nhanh: --backend fake)
+uv run ms space build                         # 9 trục → embedding PCA ~50 chiều + trục → UMAP 2D, cụm HDBSCAN, mật độ
+uv run ms space build --method pca --seed 7   # umap | pacmap (cần `uv sync --extra space`) | pca
+uv run ms space add                           # đặt creative mới lên bản đồ hiện hành (không fit lại)
+npm --prefix web ci && npm --prefix web run build   # build giao diện web một lần (ra web/dist)
+uv run ms serve                               # mở http://127.0.0.1:8765 (không có đăng nhập: giữ loopback)
+```
+
+- **9 trục genome v1** (`space/axes.py`, version `axes-v1`): con người, màu sắc, thiết bị & giao diện app, chữ, nhịp dựng,
+  hook, âm thanh, cốt truyện & cảm xúc, độ trau chuốt. Mỗi trục 0–1 = trung bình các thành phần có mặt; thiếu đầu vào ⇒
+  NULL + lý do (ảnh tĩnh không có nhịp/âm thanh). Trục không dùng trường bị cấm (chủng tộc/màu da/dân tộc).
+- Trọng số: `[space] axis_block_weight` (0 ⇒ bản đồ chỉ theo embedding) và `[space.axis_weights]` từng trục.
+- Mỗi lần build ghi `model_run(kind='space')` (tham số, số cụm, tỉ lệ nhiễu, snapshot dữ liệu) và artifact vào
+  `data/space/<space_id>/`; bản mới thành hiện hành, bản cũ giữ lại.
+- Web: tô màu theo cụm / nguồn / app / CPI, CTR, IPM, spend, installs / một trục; lọc khoảng theo trục; bấm điểm xem ảnh/video,
+  tag, trục, số liệu; "Tìm giống"; tìm bằng chữ (cần SigLIP 2: `uv sync --extra perceive` + `ms models pull siglip2`;
+  `ms serve` không bao giờ tự tải weights, thiếu thì trả 503 kèm gợi ý). Lọc theo trục bỏ qua creative chưa có giá trị trục đó.
+- `ms serve` mở kho ở chế độ chỉ đọc; khi `ms perceive run` đang ghi, API có thể trả 503 "kho đang bận" — thử lại sau.
+- `ms space add` chỉ nhận vector đúng model + version đã dựng không gian; perceive lại bằng version mới ⇒ chạy `ms space build`.
+- Artifact `data/space/*/*.joblib` là pickle: chỉ dùng thư mục `data/` của chính mình, đừng chép kho lạ về rồi chạy
+  `ms space add`/`ms serve` (nạp pickle = chạy code tuỳ ý).
+
+## Trợ giúp
+
+Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,
+đầu vào/đầu ra, nằm ở bước nào trong chu trình ① Thu thập → … → ⑩ Quyết định & học lại.
+
+```bash
+uv run ms explain               # liệt kê theo bước chu trình
+uv run ms explain space.build   # chi tiết + sơ đồ chu trình, bước trước/sau, lệnh
+```
+
+Trên web, mỗi khối có nút ⓘ đọc cùng nội dung qua `/api/help/{id}`.
+
 ## Nguyên tắc
 
 - **Không suy ra chủng tộc từ khuôn mặt** (EU AI Act, Điều 5(1)(g)). Thông tin casting do team khai báo và được ghi `source = declared`.

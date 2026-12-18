@@ -14,6 +14,7 @@ from morphospace.disk import free_gb
 from morphospace.ingest.cli import ingest_app
 from morphospace.models import registry
 from morphospace.perceive.cli import perceive_app
+from morphospace.space.cli import space_app
 from morphospace.store import db, media, vectors
 
 app = typer.Typer(help="Morphospace: không gian đa chiều cho creative UA.", no_args_is_help=True)
@@ -24,6 +25,7 @@ app.add_typer(models_app, name="models")
 app.add_typer(ingest_app, name="ingest")
 app.add_typer(ua_app, name="ua")
 app.add_typer(perceive_app, name="perceive")
+app.add_typer(space_app, name="space")
 
 
 @app.command()
@@ -71,10 +73,71 @@ def media_add(paths: list[Path], source: str = typer.Option("own", help="own|com
 
 @models_app.command("list")
 def models_list() -> None:
+    """Liệt kê model: vai trò, nơi chạy, dung lượng, licence (CẤM = không cho dùng thương mại)."""
     for m in registry.REGISTRY.values():
         ok = "ok " if m.commercial_ok else "CẤM"
         where = "local" if m.local else "api"
         typer.echo(f"{ok} {m.key:18} {m.role:17} {where:5} {m.size_gb:5.1f} GB  {m.licence}")
+
+
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+@app.command()
+def serve(
+    host: str = typer.Option(None, help="Địa chỉ nghe (mặc định 127.0.0.1)."),
+    port: int = typer.Option(None, help="Cổng (mặc định 8765)."),
+) -> None:
+    """Mở giao diện web (bản đồ creative) trên máy."""
+    import uvicorn
+
+    from morphospace.api.app import create_app
+
+    c = cfg.load()
+    host = host or c.space.serve_host
+    port = port or c.space.serve_port
+    if host not in LOOPBACK:
+        typer.echo(f"CẢNH BÁO: nghe trên {host} — web không có đăng nhập, ai vào được mạng đều xem được kho.")
+    typer.echo(f"Mở http://{'127.0.0.1' if host in LOOPBACK else host}:{port}  (Ctrl+C để dừng)")
+    uvicorn.run(create_app(c), host=host, port=port, log_level="info")
+
+
+@app.command()
+def explain(
+    feature_id: str = typer.Argument(None, help="Id tính năng (vd space.build). Bỏ trống ⇒ liệt kê."),
+) -> None:
+    """Giải thích tính năng: làm gì, vào/ra, nằm ở bước nào trong chu trình."""
+    from morphospace.help import registry
+
+    feats = registry.load()
+    if not feature_id:
+        for s in registry.CYCLE:
+            items = [f for f in feats if f.cycle_step == s["step"]]
+            if not items:
+                continue
+            typer.echo(f"{registry.CIRCLED[s['step'] - 1]} {s['title']}")
+            for f in items:
+                typer.echo(f"   {f.id:22} {f.title}")
+        typer.echo("\nChi tiết: ms explain <id>")
+        return
+    f = registry.by_id().get(feature_id)
+    if f is None:
+        hint = registry.suggest(feature_id)
+        more = f". Có phải: {', '.join(hint)}?" if hint else ""
+        typer.echo(f"không có mục '{feature_id}'{more}", err=True)
+        raise typer.Exit(2)
+    typer.echo(f"{f.title}  ({f.id})\n")
+    typer.echo(f.summary + "\n")
+    typer.echo("Đầu vào:  " + "; ".join(f.inputs))
+    typer.echo("Đầu ra:   " + "; ".join(f.outputs))
+    typer.echo("\nChu trình: " + registry.cycle_diagram(f.cycle_step))
+    typer.echo(f"Trước: {registry.step_title(f.prev)}  ·  Sau: {registry.step_title(f.next)}")
+    if f.cli:
+        typer.echo("Lệnh:     " + " | ".join(f.cli))
+    if f.api:
+        typer.echo("API:      " + " ".join(f.api))
+    if f.web:
+        typer.echo(f"Trang web: {f.web} (ms serve)")
 
 
 if __name__ == "__main__":

@@ -196,6 +196,18 @@ class ImageEncoder(Engine, Protocol):
 
 
 @runtime_checkable
+class TextEncoder(Engine, Protocol):
+    """Mã hoá chữ vào CÙNG không gian với ImageEncoder tương ứng (tìm creative bằng mô tả)."""
+
+    space: str  # semantic | multimodal
+    dim: int
+
+    def encode_text(self, texts: list[str]) -> np.ndarray:
+        """→ [N, dim] float32 đã chuẩn hoá L2."""
+        ...
+
+
+@runtime_checkable
 class AudioEncoder(Engine, Protocol):
     dim: int
 
