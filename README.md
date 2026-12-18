@@ -180,6 +180,33 @@ uv run ms serve                               # mở http://127.0.0.1:8765 (khô
 - Artifact `data/space/*/*.joblib` là pickle: chỉ dùng thư mục `data/` của chính mình, đừng chép kho lạ về rồi chạy
   `ms space add`/`ms serve` (nạp pickle = chạy code tuỳ ý).
 
+## Nhãn và dự báo
+
+Nhãn "thắng" (label v1) so creative trong cùng adset cùng tuần; mô hình học từ các tuần trước để đoán creative nào sẽ
+đứng đầu nhóm, chấm thử trên các tuần sau. Số liệu là **quan sát**: chỉ để xếp ưu tiên; kết luận nhân quả phải qua A/B
+test của nền tảng.
+
+```bash
+uv run ms label build                          # nhóm adset × tuần ISO, ngưỡng spend theo mạng ([label]); chạy lại không trùng
+uv run ms predict train                        # LightGBM lambdarank; 30 % tuần cuối làm test; in NDCG@k ± CI95, lift
+uv run ms predict train --backend sklearn      # dự phòng pointwise; catboost (YetiRank) cần `uv sync --extra predict`
+uv run ms predict train --genre game/puzzle    # chỉ một dòng app (tiền tố genre_path)
+uv run ms predict score                        # chấm mọi creative + dựng lớp "Địa hình" trên bản đồ web
+uv run ms predict report                       # data/reports/predict-<run>.md + .json
+```
+
+- **Label v1:** chỉ số chính theo objective campaign (`[label.metric_by_objective]`: IPM mặc định, CPI, ROAS D7 — không có
+  revenue D7 ⇒ IPM); `rank_pct` 0–1 (1 = tốt nhất); thắng = top 20 % **và** vượt trung vị nhóm có ý nghĩa (bootstrap ngày,
+  p < 0,05, seed cố định). Dòng không có creative (AppLovin/Unity/Mintegral báo theo creative set) bị bỏ và được đếm.
+  Cột `team_rank` trong CSV nhập tay (vào `extra`) thành baseline "thứ tự team" trong báo cáo.
+- **Đặc trưng:** embedding (PCA fit trên tuần train), 9 trục, dòng app (`genre_path` tách cấp), network, tỉ trọng spend theo
+  geo. Mọi thống kê fit chỉ trên tuần train (không rò tương lai).
+- **Báo cáo:** NDCG@3/5/10, tỉ lệ loại đúng 30 % cuối nhóm, so ngẫu nhiên / team, lift, khoảng tin cậy bootstrap theo nhóm,
+  SHAP gộp theo trục (trục nào kéo điểm lên/xuống). < 20 nhóm test ⇒ cảnh báo CI rộng.
+- Mỗi lần label/train/chấm ghi `model_run` (`label` / `predict` / `predict_score`); artifact `data/models/predict/<run>/`
+  (pickle: như `data/space`, chỉ dùng kho của chính mình).
+- LightGBM trên macOS cần `brew install libomp`; thiếu thì `ms predict train` báo lỗi kèm gợi ý (không tự đổi backend).
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,

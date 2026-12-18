@@ -30,6 +30,7 @@ from morphospace.space import search as search_mod
 from morphospace.store import vectors
 
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+RUN_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 METRICS = ("cpi", "ctr", "ipm", "spend", "installs")
 PALETTE = (
     "#4e79a7",
@@ -306,6 +307,58 @@ def create_app(cfg, *, text_encoder=None) -> FastAPI:
         out["thumb_url"] = f"/api/media/{cid}/thumb"
         out["proxy_url"] = f"/api/media/{cid}/proxy"
         return out
+
+    # ---- địa hình dự báo (P4) -----------------------------------------------------------------------------
+
+    @app.get("/api/terrain")
+    def terrain(space_id: str | None = None, run_id: str | None = None):
+        for name, v in (("space_id", space_id), ("run_id", run_id)):
+            if v is not None and not RUN_ID_RE.match(v):
+                raise HTTPException(422, f"{name} sai dạng (chỉ chữ, số, '-', '_')")
+        empty = {"space_id": None, "run_id": None, "grid": 0, "bbox": None, "cells": [], "support": [],
+                 "created_at": None}  # fmt: skip
+        with db() as con:
+            sm = space_by_id(con, space_id)
+            if sm is None:
+                return {**empty, "reason": "no_space"}
+            empty["space_id"] = sm["id"]
+            if run_id is None:
+                r = con.execute(
+                    "SELECT m.id, m.created_at FROM model_run m WHERE m.kind = 'predict' AND EXISTS "
+                    "(SELECT 1 FROM terrain t WHERE t.model_run_id = m.id AND t.space_id = ?) "
+                    "ORDER BY m.created_at DESC, m.id DESC LIMIT 1",
+                    [sm["id"]],
+                ).fetchone()
+            else:
+                r = con.execute(
+                    "SELECT id, created_at FROM model_run WHERE id = ? AND kind = 'predict'", [run_id]
+                ).fetchone()
+            if r is None:
+                trained = run_id is None and con.execute(
+                    "SELECT 1 FROM model_run WHERE kind = 'predict' LIMIT 1"
+                ).fetchone()
+                # đã train mà chưa chấm cho bản đồ này ⇒ bước tiếp theo là `ms predict score`
+                return {**empty, "run_id": run_id, "reason": "no_terrain" if trained else "no_model"}
+            rows = con.execute(
+                "SELECT gx, gy, x, y, score, support FROM terrain WHERE model_run_id = ? AND space_id = ?",
+                [r[0], sm["id"]],
+            ).fetchall()
+        if not rows:
+            return {**empty, "run_id": r[0], "reason": "no_terrain"}
+        grid = max(max(t[0], t[1]) for t in rows) + 1
+        cells = [[None] * grid for _ in range(grid)]
+        support = [[0.0] * grid for _ in range(grid)]
+        for gx, gy, _x, _y, sc, sup in rows:
+            cells[gy][gx] = sc
+            support[gy][gx] = sup
+        # tâm ô → bbox (ô đều nhau: tâm đầu = x0 + w/2)
+        xs = sorted({t[2] for t in rows})
+        ys = sorted({t[3] for t in rows})
+        wx = (xs[-1] - xs[0]) / (grid - 1) if grid > 1 else 1.0
+        wy = (ys[-1] - ys[0]) / (grid - 1) if grid > 1 else 1.0
+        bbox = [xs[0] - wx / 2, ys[0] - wy / 2, xs[-1] + wx / 2, ys[-1] + wy / 2]
+        return {"space_id": sm["id"], "run_id": r[0], "grid": grid, "bbox": bbox, "cells": cells,
+                "support": support, "created_at": str(r[1]), "reason": None}  # fmt: skip
 
     # ---- media ----------------------------------------------------------------------------------------
 

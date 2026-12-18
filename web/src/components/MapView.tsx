@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import createScatterplot from "regl-scatterplot";
-import type { MapPoint } from "../api";
+import type { MapPoint, TerrainResponse } from "../api";
+import TerrainLayer from "./TerrainLayer";
 
 type Scatterplot = ReturnType<typeof createScatterplot>;
 
@@ -9,6 +10,8 @@ interface Props {
   selectedId: string | null;
   highlightIds: string[];
   onSelect: (id: string | null) => void;
+  terrain?: TerrainResponse | null;
+  showTerrain?: boolean;
 }
 
 const FALLBACK_COLOR = "#888888";
@@ -39,7 +42,14 @@ function normalize(points: MapPoint[]) {
 }
 
 /** Bản đồ tán xạ WebGL: mỗi điểm là một creative, màu do server tính. */
-export default function MapView({ points, selectedId, highlightIds, onSelect }: Props) {
+export default function MapView({
+  points,
+  selectedId,
+  highlightIds,
+  onSelect,
+  terrain = null,
+  showTerrain = false,
+}: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const plotRef = useRef<Scatterplot | null>(null);
@@ -194,6 +204,7 @@ export default function MapView({ points, selectedId, highlightIds, onSelect }: 
 
   return (
     <div className="map-wrap" ref={wrapRef}>
+      <TerrainLayer plot={ready ? plotRef.current : null} points={points} terrain={terrain} visible={showTerrain} />
       <canvas ref={canvasRef} className="map-canvas" aria-label="Bản đồ creative: bấm vào một điểm để xem chi tiết" />
       {unsupported && (
         <div className="map-overlay">Trình duyệt không hỗ trợ WebGL nên không vẽ được bản đồ.</div>
