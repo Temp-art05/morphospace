@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { fetchCreative, type CreativeDetail, type TagEntry } from "../api";
+import { fetchCreative, type CompetitorAdInfo, type CreativeDetail, type TagEntry } from "../api";
 import InfoButton from "./InfoButton";
 
 interface Props {
@@ -48,6 +48,44 @@ function TagList({ tags }: { tags: TagEntry[] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+function censorText(a: CompetitorAdInfo): string {
+  const notes: string[] = [];
+  if (a.start_known === false) notes.push("không rõ ngày bắt đầu (file xuất cắt ở đầu khung)");
+  else if (a.left_censored) notes.push("đã chạy trước khung quan sát");
+  if (a.right_censored) notes.push("còn chạy lúc kéo");
+  return notes.length ? ` (${notes.join("; ")})` : "";
+}
+
+/** Khối đối thủ: nguồn, advertiser, thời gian chạy + cờ kiểm duyệt bằng chữ, tuổi thọ dự báo. */
+function CompetitorBlock({ ads }: { ads: CompetitorAdInfo[] }) {
+  return (
+    <div className="competitor-box">
+      <h3>
+        Quảng cáo đối thủ <InfoButton id="competitor.summary" label="Tuổi thọ quảng cáo đối thủ" />
+      </h3>
+      <ul className="competitor-ads">
+        {ads.map((a) => (
+          <li key={`${a.source}/${a.ext_id}`}>
+            <strong>{a.advertiser ?? "—"}</strong>
+            {a.app_name ? ` · ${a.app_name}` : ""} · {a.source}
+            <div className="muted small">
+              {a.first_seen ?? "?"} → {a.last_seen ?? "?"}
+              {a.duration_days != null ? ` · ${a.duration_days} ngày${censorText(a)}` : ""}
+              {a.regions && a.regions.length > 0 ? ` · ${a.regions.join(", ")}` : ""}
+            </div>
+            {a.predicted_days != null && (
+              <div className="muted small">
+                Dự báo sống ≈ {num(a.predicted_days)} ngày
+                {a.horizon_days != null ? ` (trong ${a.horizon_days} ngày)` : ""}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -110,6 +148,7 @@ export default function DetailPanel({ id, similarBusy, similarError, similarCoun
           {data.apps.length > 0 && (
             <p className="meta">App: {data.apps.map((a) => a.name || a.id).join(", ")}</p>
           )}
+          {data.competitor.length > 0 && <CompetitorBlock ads={data.competitor} />}
 
           <div className="similar-box">
             <button

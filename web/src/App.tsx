@@ -11,6 +11,8 @@ import {
 } from "./api";
 import AxisFilters, { activeFilters } from "./components/AxisFilters";
 import ColorBy from "./components/ColorBy";
+import CompetitorSummaryBox from "./components/CompetitorSummary";
+import SourceFilter from "./components/SourceFilter";
 import DetailPanel from "./components/DetailPanel";
 import InfoButton from "./components/InfoButton";
 import MapView from "./components/MapView";
@@ -21,6 +23,7 @@ type Ranges = Record<string, [number, number]>;
 
 export default function App() {
   const [colorBy, setColorBy] = useState("cluster");
+  const [source, setSource] = useState<string | null>(null);
   const [axes, setAxes] = useState<AxisDef[]>([]);
   const [ranges, setRanges] = useState<Ranges>({});
   const [debouncedRanges, setDebouncedRanges] = useState<Ranges>({});
@@ -71,7 +74,7 @@ export default function App() {
     const ctrl = new AbortController();
     setLoading(true);
     setError(null);
-    fetchPoints(colorBy, filters, ctrl.signal)
+    fetchPoints(colorBy, filters, ctrl.signal, source)
       .then((r) => {
         setData(r);
         setLoading(false);
@@ -82,7 +85,7 @@ export default function App() {
         setLoading(false);
       });
     return () => ctrl.abort();
-  }, [colorBy, filters, reload]);
+  }, [colorBy, filters, source, reload]);
 
   const points = useMemo(() => data?.points ?? [], [data]);
   const highlightIds = useMemo(() => highlight?.ids ?? [], [highlight]);
@@ -236,6 +239,7 @@ export default function App() {
               <h2>Tô màu &amp; lọc</h2>
               <InfoButton id="space.points" label="Tô màu và lọc theo trục" />
             </header>
+            <SourceFilter value={source} onChange={setSource} />
             <ColorBy value={colorBy} axes={axes} legend={data?.legend ?? null} onChange={setColorBy} />
             <details className="filters" open={hasFilters}>
               <summary>Lọc theo trục (0–1)</summary>
@@ -247,6 +251,8 @@ export default function App() {
               />
             </details>
           </section>
+
+          <CompetitorSummaryBox reload={reload} />
 
           {selectedId ? (
             <DetailPanel

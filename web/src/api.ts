@@ -16,6 +16,7 @@ export interface MapPoint {
   kind: string;
   source: string | null;
   app_id: string | null;
+  advertiser: string | null; // tên đối thủ (null với creative của mình)
   color: string;
 }
 
@@ -102,6 +103,47 @@ export interface CreativeDetail {
   axes: AxisValue[];
   metrics: Metrics;
   apps: { id: string; name: string | null }[];
+  competitor: CompetitorAdInfo[]; // rỗng với creative của mình
+}
+
+export interface CompetitorAdInfo {
+  source: string;
+  ext_id: string;
+  advertiser: string | null;
+  app_name: string | null;
+  platform: string | null;
+  ad_format: string | null;
+  first_seen: string | null;
+  last_seen: string | null;
+  regions: string[] | null;
+  media_ref: string | null;
+  duration_days: number | null;
+  event: boolean | null;
+  left_censored: boolean | null;
+  right_censored: boolean | null;
+  start_known: boolean | null;
+  predicted_days: number | null;
+  horizon_days?: number;
+}
+
+export interface CompetitorSourceSummary {
+  source: string;
+  n_ads: number;
+  with_file: number;
+  window_start: string | null;
+  window_end: string | null;
+  km_median_days: number | null;
+  n_longevity: number;
+}
+
+export interface CompetitorSummary {
+  sources: CompetitorSourceSummary[];
+  model: { run_id: string; c_index: number | null; n_train: number; n_test: number; created_at: string } | null;
+  hint: string | null;
+}
+
+export function fetchCompetitorSummary(signal?: AbortSignal): Promise<CompetitorSummary> {
+  return getJson<CompetitorSummary>("/api/competitor/summary", signal);
 }
 
 export interface SearchResult {
@@ -193,9 +235,15 @@ export interface AxisRange {
   hi: number;
 }
 
-export function fetchPoints(colorBy: string, filters: AxisRange[], signal?: AbortSignal): Promise<PointsResponse> {
+export function fetchPoints(
+  colorBy: string,
+  filters: AxisRange[],
+  signal?: AbortSignal,
+  source?: string | null,
+): Promise<PointsResponse> {
   const qs = new URLSearchParams();
   qs.set("color_by", colorBy);
+  if (source) qs.set("source", source);
   for (const f of filters) qs.append("filter", `${f.name}:${f.lo}:${f.hi}`);
   return getJson<PointsResponse>(`/api/points?${qs.toString()}`, signal);
 }

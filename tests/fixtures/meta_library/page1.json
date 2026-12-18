@@ -1,0 +1,48 @@
+{
+  "data": [
+    {
+      "id": "9001",
+      "page_id": "5001",
+      "page_name": "Fake Puzzle Studio",
+      "ad_delivery_start_time": "2026-11-20",
+      "ad_delivery_stop_time": "2026-11-28",
+      "ad_snapshot_url": "https://www.facebook.com/ads/archive/render_ad/?id=9001&access_token=FAKE",
+      "ad_creative_bodies": ["Solve the fake puzzle!"],
+      "ad_creative_link_titles": ["Play now"],
+      "eu_total_reach": 12000,
+      "target_locations": [{"name": "Germany", "type": "countries", "excluded": false}],
+      "publisher_platforms": ["facebook", "instagram"],
+      "languages": ["de"]
+    },
+    {
+      "id": "9002",
+      "page_id": "5001",
+      "page_name": "Fake Puzzle Studio",
+      "ad_delivery_start_time": "2026-11-25",
+      "ad_delivery_stop_time": "",
+      "ad_snapshot_url": "https://www.facebook.com/ads/archive/render_ad/?id=9002&access_token=FAKE",
+      "ad_creative_bodies": ["Still running fake ad"],
+      "eu_total_reach": 500,
+      "target_locations": [
+        {"name": "France", "type": "countries", "excluded": false},
+        {"name": "Spain", "type": "countries", "excluded": false},
+        {"name": "Italy", "type": "countries", "excluded": true}
+      ],
+      "publisher_platforms": ["facebook"]
+    },
+    {
+      "id": "9003",
+      "page_id": "5001",
+      "page_name": "Fake Puzzle Studio",
+      "ad_delivery_start_time": "2026-01-05",
+      "ad_delivery_stop_time": "2026-11-21",
+      "ad_snapshot_url": "https://www.facebook.com/ads/archive/render_ad/?id=9003&access_token=FAKE",
+      "ad_creative_link_titles": ["Old fake ad"],
+      "eu_total_reach": 99000
+    }
+  ],
+  "paging": {
+    "cursors": {"after": "AFTER1"},
+    "next": "https://graph.facebook.com/v26.0/ads_archive?after=AFTER1&limit=250"
+  }
+}

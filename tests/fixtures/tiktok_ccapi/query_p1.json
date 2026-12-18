@@ -1,0 +1,33 @@
+{
+  "data": {
+    "ads": [
+      {
+        "ad": {
+          "id": 7001,
+          "first_shown_date": 20261115,
+          "last_shown_date": 20261128,
+          "status": "inactive",
+          "videos": [{"url": "https://cdn.fake-tiktok.test/v/7001.mp4", "cover_image_url": "https://cdn.fake-tiktok.test/c/7001.jpg"}],
+          "image_urls": [],
+          "reach": {"unique_users_seen": "10K-100K", "unique_users_seen_by_country": {"DE": "1K-10K", "FR": "1K-10K"}}
+        },
+        "advertiser": {"business_id": 8001, "business_name": "Fake Games Ltd"}
+      },
+      {
+        "ad": {
+          "id": 7002,
+          "first_shown_date": 20261120,
+          "last_shown_date": 20261201,
+          "status": "active",
+          "videos": [],
+          "image_urls": ["https://cdn.fake-tiktok.test/i/7002.png"],
+          "reach": {"unique_users_seen": "1000"}
+        },
+        "advertiser": {"business_id": 8001, "business_name": "Fake Games Ltd"}
+      }
+    ],
+    "has_more": true,
+    "search_id": "SEARCH-FAKE-1"
+  },
+  "error": {"code": "ok", "message": "", "log_id": "LOG1"}
+}
