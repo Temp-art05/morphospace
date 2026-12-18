@@ -45,6 +45,32 @@ class Decide:
     target_cpi: dict[str, float] = field(default_factory=dict)  # app → USD
 
 
+@dataclass(frozen=True)
+class Perceive:
+    """Pipeline nhận thức (P2); đọc `[perceive]` trong toml."""
+
+    backend: str = "local"  # local | api | fake — thiếu extra ⇒ khâu `unavailable`, không tự rơi về fake
+    batch_size: int = 8
+    hook_seconds: float = 3.0  # cửa sổ hook = max(hook_seconds, hết shot đầu)
+    fps_body: float = 1.0  # khung/giây cho màu, embedding full
+    fps_hook: float = 4.0  # khung/giây trong hook
+    fps_shots: float = 4.0  # khung/giây cho tách cảnh histogram
+    max_side: int = 384  # cạnh dài tối đa của khung đưa vào model
+    color_k: int = 5
+    kappa_threshold: float = 0.6  # trường tag có κ dưới ngưỡng ⇒ bỏ
+    kappa_min_n: int = 30  # n (creative đo được) tối thiểu để κ được đổi trạng thái trường
+    sam_concepts: tuple[str, ...] = ("person", "face", "hand", "phone", "text", "button")
+
+
+def _perceive(raw: dict) -> Perceive:
+    d = Perceive()
+    kw = {}
+    for k, default in vars(d).items():
+        if k in raw:
+            kw[k] = tuple(str(x) for x in raw[k]) if isinstance(default, tuple) else type(default)(raw[k])
+    return Perceive(**kw)
+
+
 def _decide(raw: dict) -> Decide:
     d = Decide()
     kw = {}
@@ -65,6 +91,7 @@ class Config:
     budget: Budget = field(default_factory=Budget)
     ingest: Ingest = field(default_factory=Ingest)
     decide: Decide = field(default_factory=Decide)
+    perceive: Perceive = field(default_factory=Perceive)
 
     @property
     def db_path(self) -> Path:
@@ -125,4 +152,5 @@ def load(root: Path | None = None) -> Config:
         budget=budget,
         ingest=ingest,
         decide=_decide(raw.get("decide", {})),
+        perceive=_perceive(raw.get("perceive", {})),
     )

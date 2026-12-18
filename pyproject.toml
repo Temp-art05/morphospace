@@ -21,12 +21,15 @@ perceive = [
     "torch>=2.6",
     "transformers>=4.50",
     "open-clip-torch>=2.30",
-    "scenedetect[opencv]>=0.6",
+    "scenedetect>=0.6",
+    "opencv-python-headless>=4.10",
     "scikit-learn>=1.6",
     "coloraide>=4.0",
     "pillow>=11",
+    "huggingface-hub>=0.30",
+    "transnetv2-pytorch>=1.0",
 ]
-mlx = ["mlx-whisper>=0.4", "mlx-vlm>=0.1"]
+mlx = ["mlx-whisper>=0.4", "mlx-vlm>=0.1", "huggingface-hub>=0.30"]
 ocr = ["paddleocr>=3.0"]
 space = ["umap-learn>=0.5", "pacmap>=0.8", "scikit-learn>=1.6"]
 predict = ["lightgbm>=4.6", "catboost>=1.2", "shap>=0.46", "pandas>=2.2"]

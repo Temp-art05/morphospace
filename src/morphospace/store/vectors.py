@@ -44,3 +44,31 @@ def upsert(db, space: str, rows: list[dict], dim: int):
             .execute(rows)
         )
     return tbl
+
+
+def replace(db, space: str, creative_id: str, model: str, rows: list[dict], dim: int):
+    """Thay mọi segment của (creative_id, model) trong không gian bằng `rows` (xoá cũ rồi ghi mới)."""
+    tbl = upsert(db, space, [], dim)
+    tbl.delete(f"creative_id = {_sql_str(creative_id)} AND model = {_sql_str(model)}")
+    if rows:
+        tbl.add(rows)
+    return tbl
+
+
+def _sql_str(v: str) -> str:
+    return "'" + v.replace("'", "''") + "'"
+
+
+def get(db, space: str, creative_id: str | None = None, segment: str | None = None) -> list[dict]:
+    """Đọc vector của một không gian (lọc theo creative/segment). Bảng chưa có ⇒ []."""
+    try:
+        tbl = db.open_table(table_name(space))
+    except (FileNotFoundError, ValueError):
+        return []
+    rows = tbl.to_arrow().to_pylist()
+    return [
+        r
+        for r in rows
+        if (creative_id is None or r["creative_id"] == creative_id)
+        and (segment is None or r["segment"] == segment)
+    ]
