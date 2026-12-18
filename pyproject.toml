@@ -12,6 +12,7 @@ dependencies = [
     "numpy>=2.0",
     "psutil>=6.0",
     "httpx>=0.28",
+    "pillow>=11",
 ]
 
 [project.optional-dependencies]
@@ -55,3 +56,12 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not model and not network'"
+markers = [
+    "model: cần model thật (tải weights)",
+    "network: cần mạng thật (gọi API với key trong .env)",
+]
+
+[tool.ruff.lint.flake8-bugbear]
+# typer khai báo tham số CLI bằng Option/Argument trong giá trị mặc định
+extend-immutable-calls = ["typer.Argument", "typer.Option"]

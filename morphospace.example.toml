@@ -6,3 +6,10 @@ min_free_gb = 15           # dưới ngưỡng thì mọi lệnh tải dừng l�
 
 [budget]
 monthly_usd = 50           # trần chi phí API mỗi tháng
+
+[ingest]
+lookback_days = 3          # mỗi lần kéo ghi đè lại số liệu N ngày gần nhất (mạng sửa số muộn)
+near_dup_max_distance = 6  # ngưỡng Hamming dHash để gợi ý gộp creative gần trùng
+default_since_days = 30    # lần kéo đầu tiên (chưa có con trỏ) lùi bao nhiêu ngày
+http_max_retries = 5       # số lần thử lại khi 429/5xx
+# Key API KHÔNG đặt ở đây: điền vào .env (xem README mục Thu thập dữ liệu).

@@ -79,6 +79,38 @@ MIGRATIONS: list[str] = [
         usd DOUBLE NOT NULL, units JSON
     );
     """,
+    # 2: thu thập dữ liệu của mình (P1): con trỏ tăng dần, creative set, YouTube, hash gần trùng
+    """
+    ALTER TABLE metric_daily ALTER geo SET DEFAULT 'ALL';
+    CREATE TABLE sync_state (
+        network VARCHAR, account_id VARCHAR, stream VARCHAR,
+        cursor VARCHAR, last_run TIMESTAMP, last_status VARCHAR, rows_last INTEGER,
+        PRIMARY KEY (network, account_id, stream)
+    );
+    CREATE TABLE creative_set (
+        network VARCHAR, ext_id VARCHAR, name VARCHAR, app_id VARCHAR, raw JSON,
+        first_seen TIMESTAMP DEFAULT now(), last_seen TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (network, ext_id)
+    );
+    CREATE TABLE creative_set_member (
+        network VARCHAR, set_ext_id VARCHAR, creative_id VARCHAR, ext_asset_id VARCHAR,
+        PRIMARY KEY (network, set_ext_id, creative_id)
+    );
+    CREATE TABLE external_video (
+        network VARCHAR, ext_asset_id VARCHAR, provider VARCHAR, video_ref VARCHAR, ad_ext_id VARCHAR,
+        PRIMARY KEY (network, ext_asset_id, ad_ext_id)
+    );
+    CREATE TABLE creative_hash (
+        creative_id VARCHAR, algo VARCHAR, hash UBIGINT, PRIMARY KEY (creative_id, algo)
+    );
+    CREATE TABLE merge_suggestion (
+        a_id VARCHAR, b_id VARCHAR, algo VARCHAR, distance INTEGER, status VARCHAR DEFAULT 'pending',
+        created_at TIMESTAMP DEFAULT now(), PRIMARY KEY (a_id, b_id, algo)
+    );
+    CREATE TABLE ingest_error (
+        run_at TIMESTAMP DEFAULT now(), network VARCHAR, stream VARCHAR, ref VARCHAR, message VARCHAR
+    );
+    """,
 ]
 
 
