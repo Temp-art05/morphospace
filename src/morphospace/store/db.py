@@ -369,6 +369,52 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (genre, axis, metric)
     );
     """,
+    # 11: sinh vào vùng trống + bandit (P8): cột candidate, vùng trống, arm/quan sát/chia ngân sách bandit
+    """
+    ALTER TABLE candidate ADD COLUMN void_run_id VARCHAR;
+    ALTER TABLE candidate ADD COLUMN void_key VARCHAR;
+    ALTER TABLE candidate ADD COLUMN app_id VARCHAR;
+    ALTER TABLE candidate ADD COLUMN geo VARCHAR;
+    ALTER TABLE candidate ADD COLUMN near_creative_id VARCHAR;
+    ALTER TABLE candidate ADD COLUMN x DOUBLE;
+    ALTER TABLE candidate ADD COLUMN y DOUBLE;
+    ALTER TABLE candidate ADD COLUMN fitness DOUBLE;
+    ALTER TABLE candidate ADD COLUMN fitness_lo DOUBLE;
+    ALTER TABLE candidate ADD COLUMN fitness_hi DOUBLE;
+    ALTER TABLE candidate ADD COLUMN axis_delta JSON;
+    ALTER TABLE candidate ADD COLUMN storyboard JSON;
+    ALTER TABLE candidate ADD COLUMN brief_backend VARCHAR;
+    ALTER TABLE candidate ADD COLUMN brief_version VARCHAR;
+    ALTER TABLE candidate ADD COLUMN generator VARCHAR;
+    ALTER TABLE candidate ADD COLUMN generator_version VARCHAR;
+    ALTER TABLE candidate ADD COLUMN score_run_id VARCHAR;
+    ALTER TABLE candidate ADD COLUMN score_source VARCHAR;
+    ALTER TABLE candidate ADD COLUMN score_pct DOUBLE;
+    ALTER TABLE candidate ADD COLUMN reason VARCHAR;
+    ALTER TABLE candidate ADD COLUMN updated_at TIMESTAMP;
+    CREATE TABLE gen_void (
+        model_run_id VARCHAR, void_key VARCHAR, geo VARCHAR, week DATE, near_creative_id VARCHAR,
+        z JSON, x DOUBLE, y DOUBLE, fitness DOUBLE, lo DOUBLE, hi DOUBLE, baseline DOUBLE,
+        rank INTEGER, rank_baseline INTEGER, storyboard JSON,
+        PRIMARY KEY (model_run_id, void_key, geo)
+    );
+    CREATE TABLE bandit_arm (
+        bandit_id VARCHAR, arm_id VARCHAR, candidate_id VARCHAR, creative_id VARCHAR, metric VARCHAR,
+        prior_a DOUBLE, prior_b DOUBLE, succ DOUBLE, trials DOUBLE, status VARCHAR,
+        created_at TIMESTAMP DEFAULT now(), updated_at TIMESTAMP,
+        PRIMARY KEY (bandit_id, arm_id)
+    );
+    CREATE TABLE bandit_obs (
+        bandit_id VARCHAR, arm_id VARCHAR, date DATE, impressions BIGINT, clicks BIGINT, installs DOUBLE,
+        spend DOUBLE, source_sha VARCHAR, imported_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (bandit_id, arm_id, date)
+    );
+    CREATE TABLE bandit_alloc (
+        model_run_id VARCHAR, bandit_id VARCHAR, arm_id VARCHAR, p_best DOUBLE, share DOUBLE, budget DOUBLE,
+        post_mean DOUBLE, post_lo DOUBLE, post_hi DOUBLE, rank INTEGER,
+        PRIMARY KEY (model_run_id, arm_id)
+    );
+    """,
 ]
 
 
