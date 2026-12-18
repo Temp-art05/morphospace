@@ -1,0 +1,14 @@
+[{"results": [
+ {"changeEvent": {"resourceName": "customers/111/changeEvents/1", "changeDateTime": "2026-12-10 08:15:00.000000",
+   "changeResourceType": "CAMPAIGN_BUDGET", "changeResourceName": "customers/111/campaignBudgets/77",
+   "resourceChangeOperation": "UPDATE", "changedFields": "amountMicros",
+   "oldResource": {"campaignBudget": {"resourceName": "customers/111/campaignBudgets/77", "amountMicros": "20000000"}},
+   "newResource": {"campaignBudget": {"resourceName": "customers/111/campaignBudgets/77", "amountMicros": "25000000"}},
+   "userEmail": "tester.a@example.com", "clientType": "GOOGLE_ADS_WEB_CLIENT", "campaign": "customers/111/campaigns/9001"}},
+ {"changeEvent": {"resourceName": "customers/111/changeEvents/2", "changeDateTime": "2026-12-11 10:00:00.000000",
+   "changeResourceType": "CAMPAIGN", "changeResourceName": "customers/111/campaigns/9001",
+   "resourceChangeOperation": "UPDATE", "changedFields": "status,targetCpa.targetCpaMicros",
+   "oldResource": {"campaign": {"resourceName": "customers/111/campaigns/9001", "status": "PAUSED", "targetCpa": {"targetCpaMicros": "1200000"}}},
+   "newResource": {"campaign": {"resourceName": "customers/111/campaigns/9001", "status": "ENABLED", "targetCpa": {"targetCpaMicros": "1500000"}}},
+   "userEmail": "tester.b@example.com", "clientType": "GOOGLE_ADS_API", "campaign": "customers/111/campaigns/9001"}}
+]}]

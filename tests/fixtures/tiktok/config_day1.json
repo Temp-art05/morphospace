@@ -1,0 +1,28 @@
+{
+ "campaigns": {"code": 0, "message": "OK", "data": {"list": [
+  {"campaign_id": "tc_1", "campaign_name": "TT Puzzle", "objective_type": "APP_PROMOTION", "operation_status": "ENABLE",
+   "secondary_status": "CAMPAIGN_STATUS_ENABLE", "budget_mode": "BUDGET_MODE_INFINITE", "budget": 0.0, "budget_optimize_on": false},
+  {"campaign_id": "tc_2", "campaign_name": "TT Puzzle CBO", "objective_type": "APP_PROMOTION", "operation_status": "ENABLE",
+   "secondary_status": "CAMPAIGN_STATUS_ENABLE", "budget_mode": "BUDGET_MODE_DAY", "budget": 300.0, "budget_optimize_on": true}
+ ], "page_info": {"page": 1, "page_size": 1000, "total_number": 2, "total_page": 1}}},
+ "adgroups": {"code": 0, "message": "OK", "data": {"list": [
+  {"adgroup_id": "tg_1", "adgroup_name": "SEA custom", "campaign_id": "tc_1", "app_id": "tapp_1", "operation_status": "ENABLE",
+   "app_download_url": "https://play.google.com/store/apps/details?id=com.example.tt",
+   "secondary_status": "ADGROUP_STATUS_LEARNING", "budget_mode": "BUDGET_MODE_DAY", "budget": 50.0,
+   "bid_type": "BID_TYPE_CUSTOM", "bid_price": 0.0, "conversion_bid_price": 2.0, "optimization_goal": "INSTALL",
+   "location_ids": ["1605651", "1562822"], "placement_type": "PLACEMENT_TYPE_NORMAL",
+   "placements": ["PLACEMENT_TIKTOK", "PLACEMENT_PANGLE"], "audience_ids": ["aud_1"], "interest_category_ids": [],
+   "schedule_type": "SCHEDULE_FROM_NOW", "schedule_start_time": "2026-11-01 00:00:00", "schedule_end_time": null},
+  {"adgroup_id": "tg_2", "adgroup_name": "US interest", "campaign_id": "tc_2", "app_id": "tapp_1", "operation_status": "ENABLE",
+   "secondary_status": "ADGROUP_STATUS_DELIVERY_OK", "budget_mode": "BUDGET_MODE_INFINITE", "budget": 0.0,
+   "bid_type": "BID_TYPE_NO_BID", "optimization_goal": "INSTALL",
+   "location_ids": ["6252001"], "placement_type": "PLACEMENT_TYPE_AUTOMATIC", "placements": [],
+   "audience_ids": [], "interest_category_ids": ["101"],
+   "schedule_type": "SCHEDULE_FROM_NOW", "schedule_start_time": "2026-11-15 00:00:00"},
+  {"adgroup_id": "tg_3", "adgroup_name": "JP broad", "campaign_id": "tc_1", "app_id": "tapp_1", "operation_status": "DISABLE",
+   "secondary_status": "ADGROUP_STATUS_LEARNING_FAIL", "budget_mode": "BUDGET_MODE_TOTAL", "budget": 1000.0,
+   "bid_type": "BID_TYPE_NO_BID", "optimization_goal": "INSTALL",
+   "location_ids": ["1861060"], "placement_type": "PLACEMENT_TYPE_NORMAL", "placements": ["PLACEMENT_TIKTOK"],
+   "schedule_type": "SCHEDULE_START_END", "schedule_start_time": "2026-11-01 00:00:00", "schedule_end_time": "2026-12-31 23:59:59"}
+ ], "page_info": {"page": 1, "page_size": 1000, "total_number": 3, "total_page": 1}}}
+}

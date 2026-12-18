@@ -72,6 +72,48 @@ Cách dữ liệu vào kho:
   revenue_d7`). Tên cột linh hoạt (`Cost`, `Day`, `Conversions`…), cột lạ vào `extra`. Dòng lỗi được liệt kê theo số dòng;
   lệnh chỉ thoát mã 1 khi mọi dòng lỗi hoặc có `--strict`.
 
+## Cấu hình campaign + revenue (không cần MMP)
+
+```bash
+uv run ms ingest snapshot                        # mọi mạng có key: cấu hình + log thay đổi + số theo geo + giai đoạn
+uv run ms ingest snapshot --network meta --date 2026-12-10   # một mạng, bù một ngày
+uv run ms ingest revenue admob --since 2026-12-01            # AdMob: app × quốc gia × ngày
+uv run ms ingest revenue platform                # giá trị nền tảng báo (đọc từ số theo geo đã kéo)
+uv run ms ingest revenue skan                    # SKAN tổng hợp (nếu connector có)
+uv run ms ingest revenue firebase                # Firebase/GA4 BigQuery export (cần `uv sync --extra bq`)
+uv run ms ingest revenue manual rev.csv          # CSV date,app_id,geo,revenue[,currency,impressions,source]
+uv run ms ingest fx fx.csv                       # tỉ giá date,currency,usd (1 đơn vị = usd USD)
+uv run ms ingest alias alias.csv                 # source,ext_app_id,app_id: id app của mạng → store id
+uv run ms ua status --app com.example.game --geo VN --days 7  # campaign × geo: CPI, ROAS, eCPM, giai đoạn
+```
+
+- **Chỉ đọc (D-8):** Morphospace không bao giờ tạo/sửa/pause campaign hay đổi budget. `ApiClient` chặn mọi method khác GET,
+  trừ vài POST chỉ-đọc (OAuth đổi token, truy vấn GAQL, tạo báo cáo AdMob); có test quét mã chặn lời gọi ghi.
+- `config_snapshot`: mỗi ngày một bản cấu hình campaign/adset (budget theo tiền tệ tài khoản, bid, optimization goal, geo,
+  kiểu đối tượng, placement, lịch, trạng thái, learning, giai đoạn). Chạy lại cùng ngày thay bản cũ, không trùng.
+- `change_event`: log của nền tảng (Meta `/activities`, Google `change_event`: `source=api`) + khác biệt giữa hai snapshot liền
+  nhau (`source=diff`, giờ = 00:00 ngày chụp, không có người sửa) cho mọi mạng.
+- **Chạy hằng ngày** bằng cron/launchd, vì Google chỉ giữ `change_event` 30 ngày và Meta activities giữ ngắn. Ví dụ cron 7h sáng:
+  `0 7 * * * cd /đường/dẫn/morphospace && /opt/homebrew/bin/uv run ms ingest snapshot >> data/snapshot.log 2>&1`.
+- Số theo geo nằm ở `campaign_geo_daily` (campaign × quốc gia × ngày), tách khỏi `metric_daily` (cấp ad) để không đếm đôi.
+- Giai đoạn (`stopped`, `fatigue`, `test`, `learning`, `scale`) suy theo luật, ngưỡng trong `[decide]` của `morphospace.toml`
+  (mặc định: learning khi < 50 kết quả/7 ngày, test khi ≤ 7 ngày tuổi, mỏi khi CPI tăng ≥ 1,3 lần).
+- Đọc số đúng nhãn: **ROAS nền tảng** = giá trị nền tảng tự quy cho campaign; **ROAS blended** = doanh thu AdMob của app ở geo đó
+  chia tổng spend mọi campaign (gồm cả user organic); **LTV/ROAS D7 `_est`** = eCPM × lượt hiển thị/người (cấu hình
+  `imps_per_user_d7`) là ước tính. AdMob tính ngày theo múi giờ báo cáo của nó (thường Thái Bình Dương), lệch ranh giới ngày với
+  mạng quảng cáo.
+- Spend/revenue không phải USD được quy đổi bằng tỉ giá gần nhất ≤ ngày từ `ms ingest fx`; thiếu tỉ giá ⇒ cột USD để trống.
+- AdMob app id (`ca-app-pub-…~…`) được map sang store id qua `app_alias` (app đã link store).
+- Meta (`application_id`), TikTok (`app_id`) và Unity dùng id app riêng: `ms ingest snapshot` tự ghi `app_alias` sang store id
+  (Meta lấy từ `object_store_url`, TikTok từ `app_download_url`, Unity từ `storeId`). Thiếu thì tự khai bằng
+  `ms ingest alias FILE.csv` (cột `source,ext_app_id,app_id`); không có alias thì campaign đó không ghép được ROAS blended.
+- Firebase: tên nước GA4 lạ hoặc `(not set)` bị bỏ và CLI in cảnh báo kèm số dòng, số USD bị bỏ.
+
+| Nguồn | Biến `.env` |
+|---|---|
+| AdMob | `ADMOB_CLIENT_ID`, `ADMOB_CLIENT_SECRET`, `ADMOB_REFRESH_TOKEN` (scope `admob.readonly`), `ADMOB_PUBLISHER_ID` (`pub-…`) |
+| Firebase BigQuery | `GOOGLE_CLOUD_PROJECT`, `FIREBASE_BQ_DATASET` (`analytics_<id>`) + đăng nhập `gcloud auth application-default login`. BigQuery tính tiền theo byte quét: mỗi truy vấn chạy thử (dry run) và đi qua trần `budget` |
+
 ## Nguyên tắc
 
 - **Không suy ra chủng tộc từ khuôn mặt** (EU AI Act, Điều 5(1)(g)). Thông tin casting do team khai báo và được ghi `source = declared`.

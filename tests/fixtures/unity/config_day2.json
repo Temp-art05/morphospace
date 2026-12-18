@@ -1,0 +1,14 @@
+{
+ "apps": {"results": [{"id": "uapp_1", "name": "Game One", "store": "google", "storeId": "com.example.one"}], "total": 1},
+ "campaigns": {"results": [
+  {"id": "ucmp_1", "name": "Unity C1", "status": "PAUSED", "goal": "INSTALLS", "bidStrategy": "MANUAL_CPI", "startDate": "2026-11-01"},
+  {"id": "ucmp_2", "name": "Unity C2", "status": "PAUSED", "goal": "ROAS"}
+ ], "total": 2},
+ "targeting": {
+  "ucmp_1": {"geoTargeting": {"countries": ["us", "DE"]}, "bids": [{"country": "US", "bid": 2.5}, {"country": "DE", "bid": 1.8}]},
+  "ucmp_2": {}
+ },
+ "budget": {
+  "ucmp_1": {"dailyBudget": 150.0, "totalBudget": null, "currency": "USD"}
+ }
+}

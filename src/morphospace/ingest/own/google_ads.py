@@ -15,18 +15,45 @@ Env: `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_CLIENT_ID`, `GOOGLE_ADS_CLIENT_SE
   trong cùng query ⇒ để phase sau (kéo riêng conversions theo category);
   hiện chỉ đúng cho campaign tối ưu install.
 - Tiền ở dạng micros ⇒ chia 1e6. Video UAC là YouTube ⇒ chỉ lưu ID (`external_video`), không tải (ToS).
+
+P10 (search là POST đọc trong allowlist, không có lời gọi ghi):
+- `pull_config`: cấp campaign (UAC không có cấu hình adset đáng kể). Budget
+  `campaign_budget.amount_micros` ⇒ đơn vị;
+  period DAILY ⇒ daily, CUSTOM_PERIOD ⇒ lifetime. `bid_amount` = tCPA (micros ⇒ đơn vị) hoặc tROAS (tỉ lệ).
+  geos từ `campaign_criterion` LOCATION (bỏ negative; quốc gia = 2000 + ISO numeric, id vùng/thành phố
+  không map được bị bỏ, còn trong `raw`).
+  learning: `BIDDING_STRATEGY_LEARNING` trong primary_status_reasons ⇒ learning; `BIDDING_STRATEGY_LIMITED` ⇒
+  learning_limited; ELIGIBLE ⇒ active. audience/placements: UAC không có ⇒ None.
+- `pull_geo_metrics`: `geographic_view` (chỉ LOCATION_OF_PRESENCE, tránh đếm đôi với AREA_OF_INTEREST).
+- `pull_changes`: `change_event` (Google chỉ giữ 30 ngày ⇒ cửa sổ kẹp ở 29 ngày, LIMIT 10000; chạy hằng ngày).
+  Mỗi field trong `changed_fields` ⇒ một ChangeEvent; budget/tCPA đổi micros ⇒ đơn vị. `change_date_time` theo
+  múi giờ tài khoản ⇒ `event_time` naive giờ tài khoản.
+CẦN KIỂM KHI CÓ KEY (🖐): tên trường `campaign.start_date`/`end_date` ở v26 (có thể đã đổi sang `*_date_time`).
 """
 
 from __future__ import annotations
 
+import json
+import logging
 import time
 from collections.abc import Callable, Iterator
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 
 import httpx
 
-from morphospace.ingest.base import AssetRef, Entity, MetricRow, num, require_env, split_ids
+from morphospace.ingest.base import (
+    AssetRef,
+    ChangeEvent,
+    ConfigRow,
+    Entity,
+    GeoMetricRow,
+    MetricRow,
+    num,
+    require_env,
+    split_ids,
+)
 from morphospace.ingest.http import ApiClient
+from morphospace.ingest.normalize import geo_code, money
 
 API_VERSION = "v26"
 BASE = f"https://googleads.googleapis.com/{API_VERSION}"
@@ -57,6 +84,87 @@ Q_ASSET = (
     "SELECT asset.id, asset.type, asset.name, asset.image_asset.full_size.url, "
     "asset.youtube_video_asset.youtube_video_id FROM asset WHERE asset.type IN ('IMAGE', 'YOUTUBE_VIDEO')"
 )
+
+Q_CUSTOMER = "SELECT customer.currency_code, customer.time_zone FROM customer"
+Q_CONFIG = (
+    "SELECT campaign.id, campaign.name, campaign.status, campaign.app_campaign_setting.app_id, "
+    "campaign.app_campaign_setting.bidding_strategy_goal_type, campaign.bidding_strategy_type, "
+    "campaign.target_cpa.target_cpa_micros, campaign.target_roas.target_roas, campaign.primary_status, "
+    "campaign.primary_status_reasons, campaign.start_date, campaign.end_date, campaign_budget.amount_micros, "
+    f"campaign_budget.period FROM campaign WHERE {APP}"
+)
+Q_CRITERIA = (
+    "SELECT campaign.id, campaign_criterion.type, campaign_criterion.negative, "
+    "campaign_criterion.location.geo_target_constant FROM campaign_criterion "
+    f"WHERE campaign_criterion.type = 'LOCATION' AND {APP}"
+)
+Q_GEO = (
+    "SELECT segments.date, campaign.id, geographic_view.country_criterion_id, geographic_view.location_type, "
+    "metrics.cost_micros, metrics.impressions, metrics.clicks, metrics.conversions, "
+    "metrics.conversions_value "
+    "FROM geographic_view WHERE segments.date BETWEEN '{a}' AND '{b}' "
+    f"AND geographic_view.location_type = 'LOCATION_OF_PRESENCE' AND {APP}"
+)
+Q_CHANGES = (
+    "SELECT change_event.change_date_time, change_event.change_resource_type, "
+    "change_event.change_resource_name, "
+    "change_event.resource_change_operation, change_event.changed_fields, change_event.old_resource, "
+    "change_event.new_resource, change_event.user_email, change_event.client_type, change_event.campaign, "
+    "change_event.ad_group FROM change_event WHERE change_event.change_date_time >= '{a}' "
+    "AND change_event.change_date_time <= '{b}' ORDER BY change_event.change_date_time LIMIT 10000"
+)
+CHANGE_WINDOW_DAYS = 29
+CHANGE_LIMIT = 10000
+log = logging.getLogger(__name__)
+PERIOD = {"DAILY": "daily", "CUSTOM_PERIOD": "lifetime"}
+# đường dẫn field (camelCase, tương đối resource) → (field chuẩn, đơn vị tiền hoặc None)
+CHANGE_FIELD = {
+    "amountMicros": ("budget", "micros"),
+    "status": ("status", None),
+    "targetCpa.targetCpaMicros": ("bid_amount", "micros"),
+    "targetRoas.targetRoas": ("bid_amount", None),
+    "biddingStrategyType": ("bid_strategy", None),
+    "appCampaignSetting.biddingStrategyGoalType": ("optimization_goal", None),
+    "startDate": ("schedule", None),
+    "endDate": ("schedule", None),
+}
+LEVEL = {"CAMPAIGN": "campaign", "CAMPAIGN_BUDGET": "campaign", "CAMPAIGN_CRITERION": "campaign",
+         "AD_GROUP": "adset", "AD_GROUP_CRITERION": "adset", "AD_GROUP_AD": "ad"}  # fmt: skip
+OPERATION = {"CREATE": "created", "UPDATE": "update", "REMOVE": "remove"}
+
+
+def _camel(s: str) -> str:
+    head, *rest = s.split("_")
+    return head + "".join(w[:1].upper() + w[1:] for w in rest)
+
+
+def _walk(obj, path: str):
+    for seg in path.split("."):
+        if not isinstance(obj, dict):
+            return None
+        obj = obj.get(_camel(seg))
+    return obj
+
+
+def _change_str(v) -> str | None:
+    if v is None:
+        return None
+    if isinstance(v, list):
+        return json.dumps(sorted(v, key=str))
+    if isinstance(v, dict):
+        return json.dumps(v, sort_keys=True)
+    return str(v)
+
+
+def _learning(primary: str | None, reasons: list | None) -> str | None:
+    reasons = set(reasons or [])
+    if "BIDDING_STRATEGY_LEARNING" in reasons or primary == "LEARNING":
+        return "learning"
+    if "BIDDING_STRATEGY_LIMITED" in reasons:
+        return "learning_limited"
+    if primary == "ELIGIBLE":
+        return "active"
+    return None
 
 
 def _digits(s: str) -> str:
@@ -105,6 +213,7 @@ class GoogleAdsConnector:
         self._access: str | None = None
         self._expires = 0.0
         self._ads: dict[str, list[dict]] = {}
+        self._currencies: dict[str, str | None] = {}
 
     def accounts(self) -> list[str]:
         return list(self._accounts)
@@ -201,3 +310,130 @@ class GoogleAdsConnector:
                 else:
                     url = ((a.get("imageAsset") or {}).get("fullSize") or {}).get("url")
                     yield AssetRef("google_ads", aid, "image", url=url, ad_ext_id=key)
+
+    # ---- P10: cấu hình, số theo geo, log thay đổi ------------------------------------------------------
+
+    def _currency(self, account: str) -> str | None:
+        if account not in self._currencies:
+            rows = list(self.search(account, Q_CUSTOMER))
+            self._currencies[account] = (rows[0].get("customer") or {}).get("currencyCode") if rows else None
+        return self._currencies[account]
+
+    def pull_config(self, account: str) -> Iterator[ConfigRow]:
+        cur = self._currency(account)
+        geos: dict[str, set[str]] = {}
+        crit_raw: dict[str, list] = {}
+        for r in self.search(account, Q_CRITERIA):
+            cid = str(r["campaign"]["id"])
+            cc = r.get("campaignCriterion") or {}
+            crit_raw.setdefault(cid, []).append(cc)
+            if cc.get("negative"):
+                continue
+            if g := geo_code((cc.get("location") or {}).get("geoTargetConstant")):
+                geos.setdefault(cid, set()).add(g)
+        for r in self.search(account, Q_CONFIG):
+            c = r["campaign"]
+            cid = str(c["id"])
+            b = r.get("campaignBudget") or {}
+            app = c.get("appCampaignSetting") or {}
+            if (cpa := (c.get("targetCpa") or {}).get("targetCpaMicros")) is not None:
+                bid = money(cpa, "micros")
+            else:
+                bid = num((c.get("targetRoas") or {}).get("targetRoas"))
+            sched = {k: v for k, v in (("start", c.get("startDate")), ("end", c.get("endDate"))) if v}
+            amount = money(b.get("amountMicros"), "micros")
+            yield ConfigRow(
+                network="google_ads",
+                level="campaign",
+                ext_id=cid,
+                account_id=account,
+                app_id=app.get("appId"),
+                currency=cur,
+                budget=amount,
+                budget_type=PERIOD.get(b.get("period"), "lifetime") if amount is not None else "none",
+                bid_strategy=c.get("biddingStrategyType"),
+                bid_amount=bid,
+                optimization_goal=app.get("biddingStrategyGoalType"),
+                geos=tuple(sorted(geos[cid])) if cid in geos else None,
+                schedule=sched or None,
+                status=c.get("status"),
+                learning_status=_learning(c.get("primaryStatus"), c.get("primaryStatusReasons")),
+                raw={**r, "criteria": crit_raw.get(cid, [])},
+            )
+
+    def pull_geo_metrics(self, account: str, date_from: date, date_to: date) -> Iterator[GeoMetricRow]:
+        cur = self._currency(account)
+        agg: dict[tuple[date, str, str], dict] = {}
+        for r in self.search(account, Q_GEO.format(a=date_from.isoformat(), b=date_to.isoformat())):
+            crit = str((r.get("geographicView") or {}).get("countryCriterionId") or "")
+            key = (
+                date.fromisoformat(r["segments"]["date"]),
+                str(r["campaign"]["id"]),
+                geo_code(crit) or "ZZ",
+            )
+            m = r.get("metrics") or {}
+            a = agg.setdefault(key, {"spend": None, "impressions": None, "clicks": None, "installs": None,
+                                     "conversion_value": None, "criteria": set()})  # fmt: skip
+            a["criteria"].add(crit)
+            for out, v in (
+                ("spend", money(m.get("costMicros"), "micros")),
+                ("impressions", num(m.get("impressions"), int)),
+                ("clicks", num(m.get("clicks"), int)),
+                ("installs", num(m.get("conversions"))),
+                ("conversion_value", num(m.get("conversionsValue"))),
+            ):
+                if v is not None:
+                    a[out] = (a[out] or 0) + v
+        for (d, camp, geo), a in agg.items():
+            crits = sorted(a.pop("criteria"))
+            extra = {"country_criterion_id": crits[0] if len(crits) == 1 else crits}
+            yield GeoMetricRow(date=d, network="google_ads", campaign_ext_id=camp, geo=geo, currency=cur,
+                               extra=extra, **a)  # fmt: skip
+
+    def pull_changes(self, account: str, since: datetime) -> Iterator[ChangeEvent]:
+        now = datetime.now(UTC).replace(tzinfo=None)
+        lo = max(since.replace(tzinfo=None), now - timedelta(days=CHANGE_WINDOW_DAYS))
+        q = Q_CHANGES.format(a=lo.strftime("%Y-%m-%d %H:%M:%S"), b=now.strftime("%Y-%m-%d %H:%M:%S"))
+        n = 0
+        for r in self.search(account, q):
+            n += 1
+            if n == CHANGE_LIMIT:
+                log.warning("google_ads %s: change_event chạm LIMIT %d, có thể thiếu event", account, n)
+            ev = r.get("changeEvent") or {}
+            rtype = str(ev.get("changeResourceType") or "")
+            level = LEVEL.get(rtype)
+            if level == "campaign" and ev.get("campaign"):
+                ext = _asset_id(ev["campaign"])
+            elif level == "adset" and ev.get("adGroup"):
+                ext = _asset_id(ev["adGroup"])
+            else:
+                ext = _asset_id(str(ev.get("changeResourceName") or "")).rsplit("~", 1)[-1]
+            op = str(ev.get("resourceChangeOperation") or "")
+            when = datetime.fromisoformat(str(ev["changeDateTime"]))
+            key = _camel(rtype.lower())
+            old_res = (ev.get("oldResource") or {}).get(key)
+            new_res = (ev.get("newResource") or {}).get(key)
+            paths = [p.strip() for p in str(ev.get("changedFields") or "").split(",") if p.strip()]
+            if op != "UPDATE" or not paths:
+                paths = [""]
+            for path in paths:
+                cpath = ".".join(_camel(seg) for seg in path.split(".")) if path else ""
+                field, unit = CHANGE_FIELD.get(cpath, (cpath or None, None))
+                old = _walk(old_res, path) if path else None
+                new = _walk(new_res, path) if path else None
+                if unit:
+                    old = money(old, unit) if num(old) is not None else old
+                    new = money(new, unit) if num(new) is not None else new
+                yield ChangeEvent(
+                    network="google_ads",
+                    ext_id=ext,
+                    event_time=when,
+                    type=OPERATION.get(op, op.lower() or "update"),
+                    level=level,
+                    field=field,
+                    old=_change_str(old),
+                    new=_change_str(new),
+                    actor=ev.get("userEmail"),
+                    source="api",
+                    raw=ev,
+                )

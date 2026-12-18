@@ -1,0 +1,6 @@
+{"campaigns": [
+  {"campaign_id": "cmp_1", "name": "Camp 1", "status": "RUNNING", "platform": "android", "package_name": "com.example.a",
+   "daily_budget": 100.0, "bid_type": "CPI", "bid": 1.2, "goal_type": "CPI", "countries": ["us", "GB"]},
+  {"campaign_id": "cmp_2", "name": "Camp 2", "status": "PAUSED", "platform": "ios", "package_name": "id123456",
+   "bid_type": "ROAS", "goal_type": "ROAS_D7"}
+]}

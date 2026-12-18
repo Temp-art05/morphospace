@@ -1,0 +1,12 @@
+[{"results": [
+ {"segments": {"date": "2026-12-09"}, "campaign": {"id": "9001"}, "geographicView": {"countryCriterionId": "2840", "locationType": "LOCATION_OF_PRESENCE"},
+  "metrics": {"costMicros": "8000000", "impressions": "2000", "clicks": "40", "conversions": 4.0, "conversionsValue": 0.0}},
+ {"segments": {"date": "2026-12-09"}, "campaign": {"id": "9001"}, "geographicView": {"countryCriterionId": "2392", "locationType": "LOCATION_OF_PRESENCE"},
+  "metrics": {"costMicros": "6500000", "impressions": "1500", "clicks": "25", "conversions": 2.0, "conversionsValue": 1.5}},
+ {"segments": {"date": "2026-12-10"}, "campaign": {"id": "9001"}, "geographicView": {"countryCriterionId": "2840", "locationType": "LOCATION_OF_PRESENCE"},
+  "metrics": {"costMicros": "9000000", "impressions": "2100", "clicks": "42", "conversions": 5.0, "conversionsValue": 2.0}}
+]},
+{"results": [
+ {"segments": {"date": "2026-12-11"}, "campaign": {"id": "9002"}, "geographicView": {"countryCriterionId": "2704", "locationType": "LOCATION_OF_PRESENCE"},
+  "metrics": {"costMicros": "3000000", "impressions": "3000", "clicks": "60", "conversions": 10.0, "conversionsValue": 4.25}}
+]}]

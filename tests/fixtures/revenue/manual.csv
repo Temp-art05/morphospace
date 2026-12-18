@@ -1,0 +1,6 @@
+Day,Package,Country,Earnings,Currency,Impressions
+2026-12-10,com.example.puzzle,vn,250000,VND,800
+2026-12-10,com.example.puzzle,TH,3.5,,120
+2026-13-01,com.example.puzzle,VN,1,USD,1
+2026-12-11,,VN,1,USD,1
+2026-12-11,com.example.puzzle,VN,abc,USD,1

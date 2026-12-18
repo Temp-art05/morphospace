@@ -17,7 +17,17 @@ from morphospace import config
 from morphospace.store import db, media
 
 FIXTURES = Path(__file__).parent / "fixtures"
-SECRET_PREFIXES = ("META_", "TIKTOK_", "GOOGLE_ADS_", "APPLOVIN_", "MINTEGRAL_", "UNITY_")
+SECRET_PREFIXES = (
+    "META_",
+    "TIKTOK_",
+    "GOOGLE_ADS_",
+    "APPLOVIN_",
+    "MINTEGRAL_",
+    "UNITY_",
+    "ADMOB_",
+    "GOOGLE_CLOUD_",
+    "FIREBASE_",
+)
 _LOCAL = {"127.0.0.1", "::1", "localhost", "0.0.0.0"}
 
 _real_connect = socket.socket.connect

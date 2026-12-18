@@ -1,0 +1,10 @@
+{"code": 0, "message": "OK", "data": {"list": [
+  {"dimensions": {"campaign_id": "tc_1", "stat_time_day": "2026-12-09 00:00:00", "country_code": "TH"},
+   "metrics": {"spend": "7.00", "impressions": "1400", "clicks": "28", "app_install": "7"}},
+  {"dimensions": {"campaign_id": "tc_1", "stat_time_day": "2026-12-09 00:00:00", "country_code": "VN"},
+   "metrics": {"spend": "5.00", "impressions": "1600", "clicks": "35", "app_install": "8"}},
+  {"dimensions": {"campaign_id": "tc_1", "stat_time_day": "2026-12-10 00:00:00", "country_code": "VN"},
+   "metrics": {"spend": "6.00", "impressions": "1700", "clicks": "33", "app_install": "9"}},
+  {"dimensions": {"campaign_id": "tc_2", "stat_time_day": "2026-12-11 00:00:00", "country_code": "US"},
+   "metrics": {"spend": "20.00", "impressions": "2500", "clicks": "50", "app_install": "5"}}
+ ], "page_info": {"page": 1, "total_page": 1}}}

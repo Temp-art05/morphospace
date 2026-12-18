@@ -36,6 +36,27 @@ class ApiError(RuntimeError):
         self.status = status
 
 
+class WriteForbidden(RuntimeError):
+    """D-8: chỉ đọc nền tảng quảng cáo. Method ≠ GET ngoài `READ_ONLY_POST` bị chặn trước khi gửi."""
+
+
+# POST chỉ-đọc được phép (OAuth đổi token, truy vấn GAQL, tạo báo cáo AdMob). Không có PATCH/PUT/DELETE nào.
+READ_ONLY_POST: tuple[re.Pattern[str], ...] = (
+    re.compile(r"^https://oauth2\.googleapis\.com/token$"),
+    re.compile(r"^https://googleads\.googleapis\.com/v\d+/customers/\d+/googleAds:search(Stream)?$"),
+    re.compile(r"^https://admob\.googleapis\.com/v1/accounts/[^/]+/(network|mediation)Report:generate$"),
+)
+
+
+def assert_read_only(method: str, url: str) -> None:
+    if method.upper() in ("GET", "HEAD"):
+        return
+    clean = url.split("?", 1)[0]
+    if method.upper() == "POST" and any(p.match(clean) for p in READ_ONLY_POST):
+        return
+    raise WriteForbidden(f"chặn {method.upper()} {redact(clean)}: Morphospace chỉ đọc nền tảng (D-8)")
+
+
 class RetryableBody(Exception):
     """Ném từ `check` khi body báo lỗi tạm thời (vd TikTok code 40100 kèm HTTP 200)."""
 
@@ -94,7 +115,12 @@ class ApiClient:
     def request(
         self, method: str, url: str, *, check: Callable[[httpx.Response], None] | None = None, **kw: Any
     ) -> httpx.Response:
-        """Gửi request, retry 429/5xx/lỗi kết nối/`RetryableBody`; lỗi khác ném `ApiError` đã che bí mật."""
+        """Gửi request, retry 429/5xx/lỗi kết nối/`RetryableBody`; lỗi khác ném `ApiError` đã che bí mật.
+
+        Method ≠ GET ngoài allowlist đọc ⇒ `WriteForbidden` ngay, không gửi, không retry (D-8).
+        """
+        full = url if url.startswith(("http://", "https://")) else str(self.http.base_url).rstrip("/") + url
+        assert_read_only(method, full)
         attempt = 0
         while True:
             self._throttle()

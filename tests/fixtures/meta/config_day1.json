@@ -1,0 +1,33 @@
+{
+ "account": {"id": "act_1000", "currency": "USD", "timezone_name": "America/Los_Angeles"},
+ "campaigns": {"data": [
+  {"id": "c_1", "name": "UA Puzzle US", "objective": "OUTCOME_APP_PROMOTION", "status": "ACTIVE", "effective_status": "ACTIVE",
+   "bid_strategy": null, "start_time": "2026-11-01T00:00:00+0000"},
+  {"id": "c_2", "name": "UA Puzzle CBO", "objective": "OUTCOME_APP_PROMOTION", "status": "ACTIVE", "effective_status": "ACTIVE",
+   "daily_budget": "20000", "bid_strategy": "LOWEST_COST_WITHOUT_CAP", "smart_promotion_type": "GUIDED_CREATION",
+   "start_time": "2026-11-15T00:00:00+0000"}
+ ], "paging": {}},
+ "adsets": {"data": [
+  {"id": "as_1", "name": "Interest US BR", "campaign_id": "c_1", "status": "ACTIVE", "effective_status": "ACTIVE",
+   "daily_budget": "5000", "bid_strategy": "COST_CAP", "bid_amount": 150, "optimization_goal": "APP_INSTALLS",
+   "billing_event": "IMPRESSIONS", "start_time": "2026-11-01T00:00:00+0000",
+   "targeting": {"geo_locations": {"countries": ["US", "BR"]}, "publisher_platforms": ["instagram", "facebook"],
+                 "flexible_spec": [{"interests": [{"id": "6003", "name": "Puzzle games"}]}],
+                 "targeting_automation": {"advantage_audience": 0}},
+   "learning_stage_info": {"status": "LEARNING", "conversions": 12},
+   "promoted_object": {"application_id": "app_9", "object_store_url": "https://apps.apple.com/app/id123"}},
+  {"id": "as_2", "name": "Advantage VN TH", "campaign_id": "c_2", "status": "ACTIVE", "effective_status": "ACTIVE",
+   "bid_strategy": "LOWEST_COST_WITHOUT_CAP", "optimization_goal": "APP_INSTALLS", "billing_event": "IMPRESSIONS",
+   "start_time": "2026-11-15T00:00:00+0000",
+   "targeting": {"geo_locations": {"countries": ["vn", "TH"]}, "targeting_automation": {"advantage_audience": 1}},
+   "learning_stage_info": {"status": "SUCCESS"},
+   "promoted_object": {"application_id": "app_9"}},
+  {"id": "as_3", "name": "LAL GB", "campaign_id": "c_1", "status": "PAUSED", "effective_status": "PAUSED",
+   "daily_budget": "3000", "bid_strategy": "LOWEST_COST_WITHOUT_CAP", "optimization_goal": "APP_INSTALLS",
+   "billing_event": "IMPRESSIONS", "start_time": "2026-11-01T00:00:00+0000", "end_time": "2027-01-31T00:00:00+0000",
+   "targeting": {"geo_locations": {"countries": ["GB"]}, "publisher_platforms": ["facebook", "audience_network"],
+                 "custom_audiences": [{"id": "23850001", "name": "Lookalike (GB, 1%) - Payers", "subtype": "LOOKALIKE"}]},
+   "learning_stage_info": {"status": "FAIL"},
+   "promoted_object": {"application_id": "app_9"}}
+ ], "paging": {}}
+}

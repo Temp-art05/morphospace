@@ -19,6 +19,17 @@ CẦN KIỂM KHI CÓ KEY (🖐): dimension creative-level của báo cáo (`dime
 creative set, tên cột chính xác `Creative Set Name`/`creative_set_id`), đường dẫn + schema Get
 Creative Set API, mã 201/202 "chưa sẵn". Dòng báo cáo không có cột set ⇒ gộp về offer
 (`ad_ext_id = offer:<id>`, `extra.grain = "offer"`). API miễn phí ⇒ không đi qua `budget`.
+
+P10 (chỉ GET): `pull_config` map `/campaign` (level campaign) và `/offers` (offer ⇒ level `adset`,
+cha = campaign).
+`pull_geo_metrics` gộp báo cáo có sẵn theo (ngày, campaign, Location); offer → campaign qua danh
+sách `/offers`
+(offer không rõ campaign ⇒ `campaign_ext_id = offer:<id>`). Tiền Mintegral báo bằng USD ⇒ `currency='USD'`.
+
+CẦN KIỂM KHI CÓ KEY (🖐): trường budget của offer (`daily_budget`/`total_budget`/`daily_cap`), quốc gia
+(`target_geo` chuỗi phẩy hay mảng, hay `geo`), giá thầu (`bid_rate`/`price`), `billing_type`,
+`status` của campaign.
+Thiếu ⇒ None.
 """
 
 from __future__ import annotations
@@ -33,8 +44,9 @@ from datetime import date, datetime, timedelta
 
 import httpx
 
-from morphospace.ingest.base import AssetRef, Entity, MetricRow, num, require_env
+from morphospace.ingest.base import AssetRef, ConfigRow, Entity, GeoMetricRow, MetricRow, num, require_env
 from morphospace.ingest.http import ApiClient, ApiError, RetryableBody, paginate_page, redact
+from morphospace.ingest.normalize import geo_code, money
 
 BASE = "https://ss-api.mintegral.com"
 OPEN = "/api/open/v1"
@@ -43,6 +55,7 @@ DIMENSIONS = "Offer,Creative,Location"  # cần kiểm khi có key
 READY = 200
 NOT_READY = {201, 202}
 MAX_DAYS = 7
+CURRENCY = "USD"
 KIND = {"image": "image", "video": "video", "playable": "playable", "html": "playable", "endcard": "playable"}
 
 
@@ -58,6 +71,12 @@ def set_key(offer_id, name, set_id=None) -> str | None:
     if name in (None, "") or offer_id in (None, ""):
         return None
     return f"{offer_id}:{name}"
+
+
+def _geos(value) -> tuple[str, ...] | None:
+    if isinstance(value, str):
+        value = value.split(",")
+    return tuple(sorted({g for g in map(geo_code, value or []) if g})) or None
 
 
 class ReportNotReady(RuntimeError):
@@ -293,3 +312,76 @@ class MintegralConnector:
                     continue
                 kind = KIND.get(str(c.get("creative_type") or "").lower(), "image")
                 yield AssetRef("mintegral", str(ext_id), kind, url=url, ad_ext_id="", set_ext_id=key)
+
+    # ---- P10: cấu hình, số theo geo (chỉ GET) ----------------------------------------------------------
+
+    def pull_config(self, account: str) -> Iterator[ConfigRow]:
+        for c in self._list("/campaign"):
+            yield ConfigRow(
+                network="mintegral",
+                level="campaign",
+                ext_id=str(c["campaign_id"]),
+                account_id=account,
+                app_id=c.get("package_name"),
+                currency=CURRENCY,
+                status=c.get("status"),
+                raw=c,
+            )
+        for o in self._list("/offers"):
+            daily = _pick(o, "daily_budget", "daily_cap")
+            total = _pick(o, "total_budget", "lifetime_budget")
+            if num(daily) is not None:
+                budget, btype = money(daily, "unit"), "daily"
+            elif num(total) is not None:
+                budget, btype = money(total, "unit"), "lifetime"
+            else:
+                budget, btype = None, None
+            yield ConfigRow(
+                network="mintegral",
+                level="adset",
+                ext_id=str(o["offer_id"]),
+                account_id=account,
+                parent_ext_id=str(o.get("campaign_id") or "") or None,
+                currency=CURRENCY,
+                budget=budget,
+                budget_type=btype,
+                bid_strategy=o.get("billing_type"),
+                bid_amount=num(_pick(o, "bid_rate", "price", "bid")),
+                geos=_geos(_pick(o, "target_geo", "geo")),
+                status=o.get("status"),
+                raw=o,
+            )
+
+    def pull_geo_metrics(self, account: str, date_from: date, date_to: date) -> Iterator[GeoMetricRow]:
+        offer_camp = {
+            str(o["offer_id"]): str(o["campaign_id"]) for o in self._list("/offers") if o.get("campaign_id")
+        }
+        agg: dict[tuple[date, str, str], dict] = {}
+        start = date_from
+        while start <= date_to:
+            end = min(start + timedelta(days=MAX_DAYS - 1), date_to)
+            for r in self._report(start, end):
+                day = _pick(r, "date", "day")
+                offer = _pick(r, "offer_id", "offer")
+                if not day or offer is None:
+                    continue
+                camp = offer_camp.get(str(offer), f"offer:{offer}")
+                geo = geo_code(_pick(r, "location", "country", "geo")) or "ZZ"
+                a = agg.setdefault(
+                    (_parse_day(day), camp, geo),
+                    {"spend": None, "impressions": None, "clicks": None, "installs": None},
+                )
+                for out, names, cast in (
+                    ("spend", ("spend", "cost"), float),
+                    ("impressions", ("impression", "impressions"), int),
+                    ("clicks", ("click", "clicks"), int),
+                    ("installs", ("conversion", "conversions", "install", "installs"), float),
+                ):
+                    v = num(_pick(r, *names), cast)
+                    if v is not None:
+                        a[out] = (a[out] or 0) + v
+            start = end + timedelta(days=1)
+        for (d, camp, geo), a in agg.items():
+            yield GeoMetricRow(
+                date=d, network="mintegral", campaign_ext_id=camp, geo=geo, currency=CURRENCY, **a
+            )

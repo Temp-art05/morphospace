@@ -1,0 +1,2 @@
+{"code": 0, "message": "OK", "request_id": "r-info", "data": {"list": [
+  {"advertiser_id": "7000", "name": "Test Advertiser", "currency": "USD", "timezone": "Etc/GMT", "status": "STATUS_ENABLE"}]}}

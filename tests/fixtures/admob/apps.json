@@ -1,0 +1,8 @@
+{
+  "apps": [
+    {"name": "accounts/pub-0000000000000001/apps/1111111111", "appId": "ca-app-pub-0000000000000001~1111111111",
+     "platform": "ANDROID", "linkedAppInfo": {"appStoreId": "com.example.puzzle", "displayName": "Puzzle Demo"}},
+    {"name": "accounts/pub-0000000000000001/apps/2222222222", "appId": "ca-app-pub-0000000000000001~2222222222",
+     "platform": "IOS", "manualAppInfo": {"displayName": "Unlinked Demo"}}
+  ]
+}
