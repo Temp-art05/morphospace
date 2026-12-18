@@ -94,3 +94,32 @@ learning_rate = 0.05
 min_child_samples = 5
 terrain_grid = 48          # lưới địa hình trên bản đồ (ô mỗi cạnh)
 terrain_bandwidth = 0.0    # 0 ⇒ tự chọn (Scott)
+
+[competitor]               # creative đối thủ (ms competitor …); key API ở .env: META_ADLIB_TOKEN, TIKTOK_CCAPI_*, GOOGLE_CLOUD_PROJECT
+countries = ["DE", "FR", "IT", "ES", "PL", "NL", "TR"]  # mặc định: EU-27 + TR (Ad Library chỉ công khai phần EU)
+window_days = 180          # lần kéo đầu lùi bao nhiêu ngày
+lookback_days = 3          # kéo lại mấy ngày gần nhất để cập nhật ad còn chạy
+
+[competitor.meta_library]
+page_ids = []              # id trang Facebook của đối thủ
+search_terms = []          # hoặc từ khoá
+
+[competitor.tiktok_ccapi]
+advertiser_ids = []
+keywords = []
+
+[competitor.google_tc]
+advertiser_ids = []        # AR… của Google Ads Transparency Center
+max_bytes_per_query = 21474836480  # từ chối truy vấn BigQuery quét quá 20 GB (dry-run trước)
+
+[competitor.diandian.column_map]   # bổ sung tên cột file xuất (trường = tên cột hoặc danh sách)
+# ext_id = "素材编号"
+
+[competitor.longevity]
+bin_days = 7               # khoảng của mô hình hazard rời rạc
+horizon_days = 90          # điểm = số ngày sống kỳ vọng trong 90 ngày
+win_days = 30              # sống ≥ 30 ngày ⇒ "thắng"
+right_grace_days = 2       # thấy trong 2 ngày cuối khung ⇒ coi như còn chạy
+google_tc_right_grace_days = 7  # Google TC: không có is_active, last_shown cập nhật trễ ⇒ dung sai rộng hơn
+backend = "lightgbm"       # lightgbm | sklearn
+test_frac = 0.25

@@ -128,6 +128,94 @@ class Predict:
     terrain_bandwidth: float = 0.0  # 0 ⇒ tự chọn (Scott)
 
 
+EU_COUNTRIES: tuple[str, ...] = (
+    "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
+    "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
+)  # fmt: skip
+LONGEVITY_BACKENDS = ("lightgbm", "sklearn")
+
+
+@dataclass(frozen=True)
+class Longevity:
+    """Nhãn tuổi thọ quảng cáo đối thủ + mô hình phụ (P5)."""
+
+    bin_days: int = 7  # độ rộng khoảng của mô hình hazard rời rạc
+    horizon_days: int = 90  # điểm = kỳ vọng số ngày sống trong horizon
+    win_days: int = 30  # sống ≥ win_days ⇒ "thắng"
+    right_grace_days: int = 2  # last_seen sát cuối khung quan sát ⇒ coi như còn chạy (kiểm duyệt phải)
+    # Google TC: không có is_active, last_shown cập nhật trễ ⇒ dung sai riêng, rộng hơn (🖐 R-11)
+    google_tc_right_grace_days: int = 7
+    rule_version: str = "longevity-v1"
+    backend: str = "lightgbm"  # lightgbm | sklearn
+    test_frac: float = 0.25  # tỉ lệ ad mới nhất (theo first_seen) làm test
+    seed: int = 42
+
+
+@dataclass(frozen=True)
+class Competitor:
+    """Creative đối thủ (P5); đọc `[competitor]` + các bảng con trong toml. Key API chỉ ở `.env`."""
+
+    countries: tuple[str, ...] = (*EU_COUNTRIES, "TR")
+    window_days: int = 180  # lần kéo đầu lùi bao nhiêu ngày
+    lookback_days: int = 3  # kéo lại mấy ngày gần nhất (ad còn chạy cập nhật last_seen)
+    meta_page_ids: tuple[str, ...] = ()
+    meta_search_terms: tuple[str, ...] = ()
+    tiktok_advertiser_ids: tuple[str, ...] = ()
+    tiktok_keywords: tuple[str, ...] = ()
+    google_advertiser_ids: tuple[str, ...] = ()
+    google_max_bytes_per_query: int = 20 * 1024**3
+    diandian_column_map: dict[str, list[str]] = field(default_factory=dict)  # trường → thêm tên cột
+    longevity: Longevity = field(default_factory=Longevity)
+
+
+def _competitor(raw: dict) -> Competitor:
+    def strs(v, key) -> tuple[str, ...]:
+        if isinstance(v, str) or not isinstance(v, list | tuple):
+            raise ConfigError(f"[competitor] {key} phải là danh sách chuỗi")
+        return tuple(str(x) for x in v)
+
+    kw: dict = {}
+    if "countries" in raw:
+        kw["countries"] = tuple(c.upper() for c in strs(raw["countries"], "countries"))
+    for k in ("window_days", "lookback_days"):
+        if k in raw:
+            kw[k] = int(raw[k])
+    sub = {
+        "meta_library": {"page_ids": "meta_page_ids", "search_terms": "meta_search_terms"},
+        "tiktok_ccapi": {"advertiser_ids": "tiktok_advertiser_ids", "keywords": "tiktok_keywords"},
+        "google_tc": {"advertiser_ids": "google_advertiser_ids"},
+    }
+    for sec, keys in sub.items():
+        for k, attr in keys.items():
+            if k in raw.get(sec, {}):
+                kw[attr] = strs(raw[sec][k], f"{sec}.{k}")
+    if "max_bytes_per_query" in raw.get("google_tc", {}):
+        kw["google_max_bytes_per_query"] = int(raw["google_tc"]["max_bytes_per_query"])
+    cmap = raw.get("diandian", {}).get("column_map", {})
+    kw["diandian_column_map"] = {
+        str(f): [str(v)] if isinstance(v, str) else [str(x) for x in v] for f, v in cmap.items()
+    }
+    lraw = raw.get("longevity", {})
+    lkw = {k: type(d)(lraw[k]) for k, d in vars(Longevity()).items() if k in lraw}
+    if v := os.environ.get("MS_LONGEVITY_BACKEND"):
+        lkw["backend"] = v
+    lon = Longevity(**lkw)
+    if lon.backend not in LONGEVITY_BACKENDS:
+        raise ConfigError(f"[competitor.longevity] backend phải là lightgbm | sklearn, nhận {lon.backend!r}")
+    if not 0 < lon.test_frac < 1:
+        raise ConfigError(f"[competitor.longevity] test_frac phải trong (0, 1), nhận {lon.test_frac}")
+    grace = min(lon.right_grace_days, lon.google_tc_right_grace_days)
+    if lon.bin_days < 1 or lon.horizon_days < lon.bin_days or lon.win_days < 1 or grace < 0:
+        raise ConfigError("[competitor.longevity] cần bin_days ≥ 1, horizon_days ≥ bin_days, win_days ≥ 1")
+    c = Competitor(**kw, longevity=lon)
+    if c.window_days < 1 or c.lookback_days < 0 or c.google_max_bytes_per_query < 1:
+        raise ConfigError("[competitor] window_days ≥ 1, lookback_days ≥ 0, max_bytes_per_query ≥ 1")
+    bad = [x for x in c.countries if len(x) != 2 or not x.isalpha()]
+    if bad:
+        raise ConfigError(f"[competitor] countries phải là mã ISO alpha-2, sai: {bad}")
+    return c
+
+
 def _label(raw: dict) -> Label:
     kw: dict = {}
     for k, default in vars(Label()).items():
@@ -218,6 +306,7 @@ class Config:
     space: Space = field(default_factory=Space)
     label: Label = field(default_factory=Label)
     predict: Predict = field(default_factory=Predict)
+    competitor: Competitor = field(default_factory=Competitor)
 
     @property
     def db_path(self) -> Path:
@@ -282,4 +371,5 @@ def load(root: Path | None = None) -> Config:
         space=_space(raw.get("space", {})),
         label=_label(raw.get("label", {})),
         predict=_predict(raw.get("predict", {})),
+        competitor=_competitor(raw.get("competitor", {})),
     )

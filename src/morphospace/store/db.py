@@ -228,6 +228,27 @@ MIGRATIONS: list[str] = [
         score DOUBLE, support DOUBLE, PRIMARY KEY (model_run_id, space_id, gx, gy)
     );
     """,
+    # 7: đối thủ (P5): cột chuẩn hoá của competitor_ad, khung quan sát, nhãn tuổi thọ có kiểm duyệt
+    """
+    ALTER TABLE competitor_ad ADD COLUMN ad_format VARCHAR;
+    ALTER TABLE competitor_ad ADD COLUMN app_name VARCHAR;
+    ALTER TABLE competitor_ad ADD COLUMN platform VARCHAR;
+    ALTER TABLE competitor_ad ADD COLUMN media_ref VARCHAR;
+    ALTER TABLE competitor_ad ADD COLUMN is_active BOOLEAN;
+    ALTER TABLE competitor_ad ADD COLUMN start_known BOOLEAN DEFAULT true;
+    ALTER TABLE competitor_ad ADD COLUMN pulled_at TIMESTAMP DEFAULT now();
+    CREATE TABLE competitor_observation (
+        source VARCHAR, query_key VARCHAR, window_start DATE, window_end DATE,
+        pulled_at TIMESTAMP DEFAULT now(), n_ads INTEGER,
+        PRIMARY KEY (source, query_key, window_start, window_end)
+    );
+    CREATE TABLE competitor_longevity (
+        source VARCHAR, ext_id VARCHAR, creative_id VARCHAR, start_date DATE, end_date DATE,
+        entry_day INTEGER, duration_days INTEGER, event BOOLEAN, left_censored BOOLEAN,
+        right_censored BOOLEAN, start_known BOOLEAN, window_start DATE, window_end DATE, rule_version VARCHAR,
+        created_at TIMESTAMP DEFAULT now(), PRIMARY KEY (source, ext_id, rule_version)
+    );
+    """,
 ]
 
 
