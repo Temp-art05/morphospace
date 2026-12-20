@@ -480,6 +480,109 @@ def _ua(raw: dict) -> Ua:
     return u
 
 
+ALERT_KINDS = (
+    "cpi_spike", "ctr_drop", "learning_limited", "ecpm_drop", "admob_drop", "tracking_zero", "spend_cap",
+    "fatigue_soon",
+)  # fmt: skip
+SEVERITIES = ("low", "medium", "high", "critical")
+
+
+@dataclass(frozen=True)
+class Alerts:
+    """Luật cảnh báo hằng ngày (P12); mặc định theo UAtlas (D-9).
+
+    Đọc `[alerts]`, ghi đè số bằng `MS_ALERTS_<TÊN>`.
+    """
+
+    cpi_spike_ratio: float = 1.5  # CPI hôm nay > 1,5 × CPI 7 ngày trước
+    cpi_spike_min_installs: int = 10
+    ctr_drop_ratio: float = 0.7  # CTR 3 ngày gần nhất < 0,7 × 7 ngày trước đó
+    ctr_min_impressions: int = 5000
+    ecpm_drop_pct: float = 30  # eCPM / show rate giảm > 30 % so với ngày trước
+    ecpm_min_impressions: int = 1000
+    admob_drop_ratio: float = 0.1  # revenue AdMob < 0,1 × TB 7 ngày trước
+    admob_min_avg7_usd: float = 1.0
+    tracking_min_installs: int = 10  # tracking về 0 chỉ báo khi 7 ngày trước có ≥ 10 install
+    spend_cap_pct: float = 90  # spend ngày ≥ 90 % budget ngày
+    fatigue_days_ahead: int = 7  # creative có ngày hết hiệu quả (P6) trong ≤ 7 ngày
+    reopen_hours: float = 6  # cảnh báo vừa đóng mà tái phát trong ≤ 6 giờ ⇒ mở lại (không tính mới)
+    disabled: tuple[str, ...] = ()
+    severity: dict[str, str] = field(default_factory=dict)  # kind → mức, ghi đè mặc định
+
+
+@dataclass(frozen=True)
+class Board:
+    """Bảng quyết định tuần + sổ quyết định (P12); đọc `[board]`, ghi đè số bằng `MS_BOARD_<TÊN>`."""
+
+    max_per_app: int = 10
+    followup_days: tuple[int, ...] = (3, 7, 14)
+    min_n: int = 10  # mẫu tối thiểu (install, hoặc click với CTR) mỗi cửa sổ, ít hơn ⇒ chưa kết luận
+    ci: float = 0.9
+    bootstrap: int = 500
+    seed: int = 42
+    prior_strength: float = 10  # số quan sát giả của prior khi hiệu chỉnh độ tin cậy
+    data_wait_days: int = 7  # quá hạn follow-up bao nhiêu ngày mà vẫn thiếu số ⇒ no_data
+    geo_top: int = 3  # số geo mới đưa lên bảng mỗi app
+    reports_dir: str = "reports"  # tương đối data_dir
+    kind_weight: dict[str, float] = field(default_factory=dict)  # kind → hệ số ưu tiên (mặc định 1)
+
+
+def _split(raw: dict) -> tuple[dict, dict]:
+    return ({k: v for k, v in raw.items() if not isinstance(v, dict | list)},
+            {k: v for k, v in raw.items() if isinstance(v, dict | list)})  # fmt: skip
+
+
+def _alerts(raw: dict) -> Alerts:
+    scalars, rest = _split(raw)
+    a = _section(Alerts, scalars, "alerts")
+    disabled = tuple(str(x) for x in rest.get("disabled", ()))
+    bad = [k for k in disabled if k not in ALERT_KINDS]
+    if bad:
+        raise ConfigError(f"[alerts] disabled có kind lạ {bad}; hợp lệ: {', '.join(ALERT_KINDS)}")
+    sev = {str(k): str(v) for k, v in rest.get("severity", {}).items()}
+    if any(k not in ALERT_KINDS or v not in SEVERITIES for k, v in sev.items()):
+        raise ConfigError(f"[alerts.severity] kind phải thuộc {ALERT_KINDS}, mức thuộc {SEVERITIES}: {sev}")
+    a = replace(a, disabled=disabled, severity=sev)
+    if not 0 < a.ctr_drop_ratio < 1 or not 0 < a.admob_drop_ratio < 1:
+        raise ConfigError(f"[alerts] ctr_drop_ratio, admob_drop_ratio phải trong (0, 1), nhận "
+                          f"{a.ctr_drop_ratio}, "
+                          f"{a.admob_drop_ratio}")  # fmt: skip
+    if a.cpi_spike_ratio <= 1:
+        raise ConfigError(f"[alerts] cpi_spike_ratio phải > 1, nhận {a.cpi_spike_ratio}")
+    if not 0 < a.ecpm_drop_pct < 100 or not 0 < a.spend_cap_pct <= 200:
+        raise ConfigError(f"[alerts] ecpm_drop_pct trong (0, 100), spend_cap_pct trong (0, 200], nhận "
+                          f"{a.ecpm_drop_pct}, {a.spend_cap_pct}")  # fmt: skip
+    for k in ("cpi_spike_min_installs", "ctr_min_impressions", "ecpm_min_impressions", "admob_min_avg7_usd",
+              "tracking_min_installs", "fatigue_days_ahead", "reopen_hours"):  # fmt: skip
+        if getattr(a, k) < 0:
+            raise ConfigError(f"[alerts] {k} phải ≥ 0, nhận {getattr(a, k)}")
+    return a
+
+
+def _board(raw: dict) -> Board:
+    scalars, rest = _split(raw)
+    b = _section(Board, scalars, "board")
+    try:
+        days = tuple(int(x) for x in rest.get("followup_days", b.followup_days))
+        weights = {str(k): float(v) for k, v in rest.get("kind_weight", {}).items()}
+    except (TypeError, ValueError) as e:
+        raise ConfigError(f"[board] followup_days / kind_weight phải là số: {e}") from e
+    if not days or min(days) < 1:
+        raise ConfigError(f"[board] followup_days phải là danh sách ngày ≥ 1, nhận {list(days)}")
+    if any(v < 0 for v in weights.values()):
+        raise ConfigError("[board.kind_weight] hệ số phải ≥ 0")
+    b = replace(b, followup_days=tuple(sorted(set(days))), kind_weight=weights)
+    if not 0 < b.ci < 1:
+        raise ConfigError(f"[board] ci phải trong (0, 1), nhận {b.ci}")
+    for k in ("max_per_app", "min_n", "bootstrap", "geo_top"):
+        if getattr(b, k) < 1:
+            raise ConfigError(f"[board] {k} phải ≥ 1, nhận {getattr(b, k)}")
+    if b.prior_strength <= 0 or b.data_wait_days < 0:
+        raise ConfigError(f"[board] prior_strength > 0, data_wait_days ≥ 0, nhận {b.prior_strength}, "
+                          f"{b.data_wait_days}")  # fmt: skip
+    return b
+
+
 EU_COUNTRIES: tuple[str, ...] = (
     "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
     "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
@@ -665,10 +768,17 @@ class Config:
     generate: Generate = field(default_factory=Generate)
     bandit: Bandit = field(default_factory=Bandit)
     ua: Ua = field(default_factory=Ua)
+    alerts: Alerts = field(default_factory=Alerts)
+    board: Board = field(default_factory=Board)
 
     @property
     def db_path(self) -> Path:
         return self.data_dir / "morphospace.duckdb"
+
+    @property
+    def reports_dir(self) -> Path:
+        p = Path(self.board.reports_dir)
+        return p if p.is_absolute() else self.data_dir / p
 
     @property
     def vectors_dir(self) -> Path:
@@ -736,4 +846,6 @@ def load(root: Path | None = None) -> Config:
         generate=_generate(raw.get("generate", {})),
         bandit=_bandit(raw.get("bandit", {})),
         ua=_ua(raw.get("ua", {})),
+        alerts=_alerts(raw.get("alerts", {})),
+        board=_board(raw.get("board", {})),
     )

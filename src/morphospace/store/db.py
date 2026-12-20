@@ -444,6 +444,46 @@ MIGRATIONS: list[str] = [
     ALTER TABLE experiment ADD COLUMN app_id VARCHAR;
     ALTER TABLE experiment ADD COLUMN design JSON;
     """,
+    # 13: bảng quyết định tuần, sổ quyết định, cảnh báo (P12): cảnh báo chống lặp, gợi ý, quyết định,
+    # follow-up, hiệu chỉnh độ tin cậy theo loại gợi ý
+    """
+    CREATE TABLE alert (
+        alert_key VARCHAR PRIMARY KEY, kind VARCHAR, subject VARCHAR,
+        app_id VARCHAR, network VARCHAR, geo VARCHAR, day DATE,
+        severity VARCHAR CHECK (severity IN ('low', 'medium', 'high', 'critical')),
+        value DOUBLE, baseline DOUBLE, threshold DOUBLE, n DOUBLE, message VARCHAR, playbook VARCHAR,
+        status VARCHAR CHECK (status IN ('open', 'resolved', 'muted')),
+        first_seen TIMESTAMP DEFAULT now(), last_seen TIMESTAMP DEFAULT now(),
+        seen_count INTEGER DEFAULT 1, resolved_at TIMESTAMP
+    );
+    CREATE TABLE recommendation (
+        id VARCHAR PRIMARY KEY, week DATE, app_id VARCHAR, kind VARCHAR, target VARCHAR, action VARCHAR,
+        rationale VARCHAR, confidence DOUBLE, confidence_raw DOUBLE, expected_impact JSON,
+        priority DOUBLE, rank INTEGER,
+        evidence VARCHAR CHECK (evidence IN ('correlational', 'experimental')),
+        source VARCHAR, source_run_id VARCHAR, metric VARCHAR, scope JSON,
+        status VARCHAR DEFAULT 'open', created_at TIMESTAMP DEFAULT now()
+    );
+    CREATE TABLE decision (
+        id VARCHAR PRIMARY KEY, recommendation_id VARCHAR,
+        verdict_user VARCHAR CHECK (verdict_user IN ('accept', 'reject', 'modify')),
+        action VARCHAR, note VARCHAR, taken_at DATE, actor VARCHAR, created_at TIMESTAMP DEFAULT now()
+    );
+    CREATE TABLE decision_followup (
+        decision_id VARCHAR, horizon_days INTEGER, due DATE,
+        status VARCHAR CHECK (status IN ('pending', 'done', 'no_data')),
+        metric VARCHAR, before DOUBLE, after DOUBLE, control_before DOUBLE, control_after DOUBLE,
+        effect DOUBLE, lo DOUBLE, hi DOUBLE, n_before DOUBLE, n_after DOUBLE, method VARCHAR,
+        verdict VARCHAR CHECK (verdict IN ('better', 'worse', 'inconclusive')), note VARCHAR,
+        evaluated_at TIMESTAMP,
+        PRIMARY KEY (decision_id, horizon_days)
+    );
+    CREATE TABLE calibration (
+        kind VARCHAR, evidence VARCHAR, bins JSON, n INTEGER, hit_rate DOUBLE, brier DOUBLE,
+        slope DOUBLE, intercept DOUBLE, updated_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (kind, evidence)
+    );
+    """,
 ]
 
 
