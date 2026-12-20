@@ -589,6 +589,12 @@ def create_app(cfg, *, text_encoder=None) -> FastAPI:
 
     generate_api.register(app, db)
 
+    # ---- ngân sách & geo (P11): chỉ đọc --------------------------------------------------------------
+
+    from morphospace.api import ua as ua_api
+
+    ua_api.register(app, db, cfg)
+
     # ---- media ----------------------------------------------------------------------------------------
 
     def original(cid: str) -> Path:

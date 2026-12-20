@@ -48,6 +48,15 @@ class ImportReport:
     notes: list[str] = field(default_factory=list)
 
 
+def _refuse_ua(e: dict) -> None:
+    """Thí nghiệm UA (P11, type `ua_*`) không đi qua luồng A/B creative của P7."""
+    if str(e.get("type") or "").startswith("ua_"):
+        raise ValueError(
+            f"thí nghiệm UA {e['id']} ({e['type']}) không dùng `ms exp import/recompute` — "
+            "đọc bằng `ms ua experiment read`"
+        )
+
+
 def _new_id() -> str:
     return f"exp-{uuid.uuid4().hex[:10]}"
 
@@ -225,9 +234,11 @@ def import_results(con, cfg, csv_path: Path) -> ImportReport:
         eid, arm = r["experiment_id"], r["arm"].upper()
         if eid not in arms_of:
             try:
-                arms_of[eid] = {a["arm"] for a in _get(con, eid)["arms"]}
+                e = _get(con, eid)
             except KeyError:
                 raise ValueError(f"dòng {i}: không có thí nghiệm {eid!r}") from None
+            _refuse_ua(e)
+            arms_of[eid] = {a["arm"] for a in e["arms"] or []}
         if arm not in arms_of[eid]:
             raise ValueError(
                 f"dòng {i}: arm lạ {r['arm']!r} cho {eid} (có: {', '.join(sorted(arms_of[eid]))})"
@@ -288,6 +299,7 @@ def import_results(con, cfg, csv_path: Path) -> ImportReport:
 def recompute(con, cfg, exp_id: str) -> dict:
     c = cfg.causal
     e = _get(con, exp_id)
+    _refuse_ua(e)
     num = "clicks" if e["metric"] == "ctr" else "installs"
     tot = {
         r[0]: {
@@ -338,6 +350,8 @@ def update_posterior(con, cfg, genre: str, axis: str, metric: str) -> dict | Non
     for eid, res in con.execute(
         "SELECT id, result FROM experiment "
         "WHERE genre = ? AND axis = ? AND metric = ? AND result IS NOT NULL "
+        # thí nghiệm UA (P11) không thuộc trục creative
+        "AND coalesce(type, '') NOT LIKE 'ua\\_%' ESCAPE '\\' "
         "ORDER BY id",
         [genre, axis, metric],
     ).fetchall():

@@ -411,6 +411,50 @@ uv run ms bandit suggest --budget 300
 - Web: khối "Gợi ý sinh & test" trên trang bản đồ (chỉ đọc). Cấu hình `[generate]`, `[bandit]` (xem
   `morphospace.example.toml`), ghi đè bằng `MS_GENERATE_<TÊN>`, `MS_BANDIT_<TÊN>`.
 
+## Ngân sách và geo
+
+```bash
+uv run ms ua curves [--metric install|revenue] [--app <app>] [--network meta] [--days 90] [--json]
+uv run ms ua allocate --budget 600 [--objective install|revenue] [--app <app>] [--network meta] [--json]
+uv run ms ua plan <campaign> [--network meta] [--target-cpi 1.5] [--weeks 4] [--json]
+uv run ms ua geos --app <app> [--top 20] [--include-running] [--json]
+uv run ms ua experiment design --app <app> --type geo_holdout|budget_split|config_ab --treat VN,TH [--lift 0.1] [--days 28]
+uv run ms ua experiment read <id> [--start YYYY-MM-DD] [--end YYYY-MM-DD]
+uv run ms ua experiment list
+```
+
+- **Chỉ gợi ý (D-8):** không lệnh nào ghi lên nền tảng; người tự đổi budget / dựng test. Mọi con số kèm khoảng bất
+  định (`[ua] ci`, mặc định 90 %); ngoài vùng spend đã quan sát (+`extrapolate_pct` %) thì không gợi ý (không ngoại suy).
+- **Đường cong** (`ms ua curves`): mỗi campaign (geo `*` = gộp) và campaign × geo, installs (hoặc revenue USD —
+  `revenue_platform_usd`, thiếu thì installs × LTV ads-only, ghi "ước tính") theo spend USD/ngày: adstock hình học chuẩn
+  hoá + Hill (top, K, α, decay), khớp MAP có prior phân cấp `* → genre → app → campaign → geo`, khoảng bằng bootstrap
+  khối 7 ngày (`bootstrap`). Ít hơn `min_days` ngày có spend hoặc spend gần như không đổi ⇒ `pooled` (mượn hình dạng nút
+  cha, chỉ co giãn top); không có cha ⇒ `insufficient`. Ghi `response_curve` + `model_run` (`ua_curves`). Tự viết
+  numpy/scipy (không Meridian/Robyn: TensorFlow > 1 GB, MMM cấp kênh-tuần, Robyn là R).
+- **Phân bổ** (`ms ua allocate`): `--budget` = tổng budget **USD/ngày** của campaign được lọc. Tham lam theo giá trị biên
+  kỳ vọng (theo draws), ràng buộc dùng chung `[decide]`: ±`budget_step_pct` % mỗi lần, cách ≥ `budget_min_gap_days`
+  ngày (lần đổi gần nhất từ `change_event`); learning giữ nguyên (`learning_step_pct`), test giữ (xem `ms ua plan`),
+  stopped loại, lifetime/thiếu tỉ giá/chưa có đường cong giữ + lý do; `floor`/`ceiling` theo campaign. Dừng thêm tiền
+  khi CPI biên > `max_marginal_cpi` (mặc định 1,5 × `[decide.target_cpi]`) hoặc ROAS biên < `min_marginal_roas` — tiền
+  thừa báo "không nên tiêu". Budget không khả thi ⇒ báo tổng tối thiểu, exit 1. Spend ≠ budget: `util` = trung vị
+  spend/budget 7 ngày (kẹp 0,3–1). Ghi `budget_suggestion` + `model_run` (`ua_allocate`).
+- **Kế hoạch** (`ms ua plan`): test budget/ngày ≈ `test_daily_cpi_multiple` × CPI mục tiêu trong `test_days` ngày;
+  learning ≈ 50 kết quả/7 ngày (nhiều bước ⇒ gợi ý gộp adset/geo hoặc hạ event nông hơn); scale +20 % mỗi 3 ngày tới
+  `spend_max` của đường cong hoặc trần CPI biên. Ngưỡng dừng: spend ≥ `stop_spend_cpi_multiple` × CPI mà 0 install; hết
+  test mà CPI ≥ `stop_cpi_ratio` × mục tiêu. Thiếu CPI mục tiêu ⇒ dùng CPI quan sát (ghi rõ). Không ghi gì.
+- **Geo mới** (`ms ua geos`): CPI (từ `campaign_geo_daily` mọi app, mượn theo genre) và eCPM (AdMob — có cả geo chưa chạy
+  UA nhờ user organic) theo mô hình hiệu ứng ngẫu nhiên geo ~ vùng UN M49, thu hẹp empirical Bayes; ROAS D7 ước =
+  eCPM/1000 × lượt hiển thị/người ÷ CPI. Nguồn ghi rõ: `own` / `region` / `genre` / `root`. Số quảng cáo đối thủ ở geo là
+  tín hiệu phụ (`geo_competitor_weight`; dữ liệu đối thủ chỉ có EU, D-3). Ghi `geo_forecast` + `model_run` (`ua_geos`).
+- **Thí nghiệm** (`ms ua experiment`): geo holdout chọn geo đối chứng bằng NNLS trên `exp_pre_days` ngày trước, power
+  trên chuỗi chênh lệch có hiệu chỉnh AR(1), số ngày nhỏ nhất đạt `exp_power` (≤ `exp_max_days`, không đạt ⇒ báo MDE);
+  budget split / A/B cấu hình ra số ngày theo installs/ngày. Đọc: synthetic control + DiD kèm khoảng tin cậy. Ghi vào sổ
+  `experiment` (type `ua_*`); `ms exp …` của P7 bỏ qua/từ chối các thí nghiệm này.
+- **Thiên lệch quan sát (D-5):** nền tảng tự dồn tiền cho campaign tốt ⇒ đường cong chỉ dùng xếp ưu tiên; thay đổi lớn
+  nên kiểm bằng `ms ua experiment`.
+- API chỉ GET: `/api/ua/status|curves|allocation|plan/{campaign}|geos|experiments|experiments/{id}`. Cấu hình `[ua]`
+  (xem `morphospace.example.toml`), ghi đè số bằng `MS_UA_<TÊN>`.
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,
