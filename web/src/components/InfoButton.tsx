@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { fetchCycle, fetchHelp, type CycleStep, type HelpEntry } from "../api";
 import CycleDiagram from "./CycleDiagram";
+import Icon from "./Icon";
 
 interface Props {
   id: string;
@@ -63,7 +64,7 @@ export default function InfoButton({ id, label }: Props) {
         aria-controls={open ? popId : undefined}
         onClick={() => setOpen((o) => !o)}
       >
-        ⓘ
+        <Icon name="info" size={16} />
       </button>
       {open && (
         <div className="info-pop" id={popId} role="dialog" aria-label={help?.title ?? "Giải thích"}>
@@ -74,7 +75,7 @@ export default function InfoButton({ id, label }: Props) {
               <div className="info-head">
                 <strong>{help.title}</strong>
                 <button type="button" className="icon-btn" aria-label="Đóng giải thích" onClick={() => setOpen(false)}>
-                  ×
+                  <Icon name="close" size={16} />
                 </button>
               </div>
               <p>{help.summary}</p>

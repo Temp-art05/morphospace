@@ -203,7 +203,8 @@ function AddStep({ onPick }: { onPick: (id: string, next: WizStep) => void }) {
   return (
     <section className="panel" aria-label="Thêm app">
       <header className="panel-head">
-        <h2>① Thêm app</h2>
+        <h2>
+          <span className="step-num">1</span>Thêm app</h2>
         <InfoButton id="app.add" label="Thêm app" />
       </header>
 
@@ -547,7 +548,8 @@ function ProfileStep({ appId, onNext }: { appId: string; onNext: () => void }) {
   return (
     <section className="panel" aria-label="Hồ sơ app">
       <header className="panel-head">
-        <h2>② Hồ sơ app</h2>
+        <h2>
+          <span className="step-num">2</span>Hồ sơ app</h2>
         <InfoButton id="app.profile" label="Hồ sơ app" />
         {profile && (
           <span className="muted small">
@@ -674,7 +676,8 @@ function CompetitorsStep({ appId, onNext }: { appId: string; onNext: () => void 
   return (
     <section className="panel" aria-label="Chọn đối thủ">
       <header className="panel-head">
-        <h2>③ Chọn đối thủ</h2>
+        <h2>
+          <span className="step-num">3</span>Chọn đối thủ</h2>
         <InfoButton id="app.competitors" label="Chọn đối thủ" />
         {items && items.length > 0 && <span className="muted small">đã tick {picked.size}/{items.length}</span>}
       </header>
@@ -820,7 +823,8 @@ function RunStep({ appId, onNext }: { appId: string; onNext: () => void }) {
   return (
     <section className="panel" aria-label="Chạy quy trình">
       <header className="panel-head">
-        <h2>④ Chạy quy trình</h2>
+        <h2>
+          <span className="step-num">4</span>Chạy quy trình</h2>
         <InfoButton id="app.run" label="Chạy cả quy trình" />
         {data?.status && (
           <span className="muted small">
@@ -1008,7 +1012,8 @@ function PackStep({ appId }: { appId: string }) {
   return (
     <section className="panel" aria-label="Kết quả">
       <header className="panel-head">
-        <h2>⑤ Kết quả</h2>
+        <h2>
+          <span className="step-num">5</span>Kết quả</h2>
         <InfoButton id="app.pack" label="Gói kết quả" />
         {data?.created_at && <span className="muted small">xuất lúc {fmtTime(data.created_at)}</span>}
       </header>

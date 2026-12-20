@@ -27,6 +27,7 @@ import DecidePage from "./components/DecidePage";
 import JournalPage from "./components/JournalPage";
 import AppWizard from "./components/AppWizard";
 import { PAGES } from "./pages";
+import Icon, { type IconName } from "./components/Icon";
 
 type Ranges = Record<string, [number, number]>;
 
@@ -372,6 +373,14 @@ const TAB_LABELS: Record<PageId, string> = {
   apps: "App mới",
 };
 
+const TAB_ICONS: Record<PageId, IconName> = {
+  map: "map",
+  decide: "decide",
+  alerts: "bell",
+  journal: "book",
+  apps: "plusApp",
+};
+
 // Điều hướng bằng hash (#/decide…), vì server tĩnh không trả SPA fallback cho /decide.
 function pageFromHash(hash: string): PageId {
   const found = PAGES.find((p) => p.path.startsWith("#") && p.path === hash);
@@ -388,6 +397,7 @@ function TabBar({ current }: { current: PageId }) {
           className={`tab${p.id === current ? " active" : ""}`}
           aria-current={p.id === current ? "page" : undefined}
         >
+          <Icon name={TAB_ICONS[p.id]} size={17} />
           {TAB_LABELS[p.id]}
         </a>
       ))}
