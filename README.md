@@ -455,6 +455,45 @@ uv run ms ua experiment list
 - API chỉ GET: `/api/ua/status|curves|allocation|plan/{campaign}|geos|experiments|experiments/{id}`. Cấu hình `[ua]`
   (xem `morphospace.example.toml`), ghi đè số bằng `MS_UA_<TÊN>`.
 
+## Quyết định hằng ngày / hằng tuần
+
+```bash
+uv run ms ua daily [--until YYYY-MM-DD] [--app <app>] [--json]        # cảnh báo theo luật + cách xử lý
+uv run ms ua weekly [--week YYYY-MM-DD|YYYY-Www] [--app <app>] [--out PATH] [--json]  # bảng tuần + data/reports/weekly-<tuần>.md
+uv run ms ua board [--week ...] [--app <app>] [--json]                 # ghi + in bảng gợi ý trong kho (không xuất .md)
+uv run ms ua decide <rec_id> --accept|--reject|--modify --action "..." [--note "..."] [--date YYYY-MM-DD] [--replace]
+uv run ms ua followup [--until YYYY-MM-DD] [--json]                    # đo các mốc đến hạn + hiệu chỉnh độ tin cậy
+uv run ms ua journal [--status accept|reject|modify] [--json]
+```
+
+- **Cảnh báo** (`ms ua daily`, `[alerts]`, mặc định theo UAtlas): `cpi_spike` (CPI ngày > 1,5 × 7 ngày trước, ≥ 10 install),
+  `ctr_drop` (CTR 3 ngày < 0,7 × 7 ngày trước đó, ≥ 5 000 impression; theo campaign và theo creative),
+  `learning_limited`, `ecpm_drop` (eCPM hoặc show rate giảm > 30 %, ≥ 1 000 impression), `admob_drop` (< 0,1 × TB 7
+  ngày, TB ≥ 1 $), `tracking_zero` (spend > 0 mà 0 install, 7 ngày trước ≥ 10 install), `spend_cap` (≥ 90 % budget
+  ngày hoặc spend cap tài khoản trong `raw`; ≥ 100 % ⇒ critical), `fatigue_soon` (P6 dự báo hết hiệu quả trong ≤ 7
+  ngày). `--until` = ngày đang xét (mặc định ngày mới nhất có số). Chống lặp: luật theo ngày khoá `kind:đối tượng:ngày`,
+  luật trạng thái khoá `kind:đối tượng`, tự đóng khi hết điều kiện, tái phát trong `reopen_hours` ⇒ mở lại. Tắt kind
+  bằng `disabled = [...]`, đổi mức bằng `[alerts.severity]`.
+- **Bảng tuần** (`ms ua weekly` / `board`, `[board]`): gộp P4 (creative điểm cao spend thấp), P6 (creative nhàm, cụm
+  đang lên), P8 (candidate chờ test, chia ngân sách bandit), P11 (đổi budget, geo mới, dừng/chuyển giai đoạn), P7 (cặp
+  nên test). Ưu tiên = độ tin cậy × tác động chuẩn hoá × `kind_weight`; tối đa `max_per_app` mục/app. Nhãn D-5:
+  **tương quan** (chỉ xếp ưu tiên) hoặc **đã qua thí nghiệm** (trục có posterior P7 `n_exp ≥ 1`). Chạy lại cùng tuần
+  không trùng kể cả khi nguồn đổi số (id theo tuần × loại × đối tượng × chiều hành động), giữ trạng thái đã ghi; mục
+  chưa quyết định mà không còn được gợi ý ⇒ `expired` (ẩn). `weekly --app` chỉ lọc bảng gợi ý; cảnh báo, follow-up
+  và tỉ lệ đúng vẫn gồm mọi app.
+- **Sổ quyết định** (`decide` / `followup` / `journal`): chỉ ghi kho local. Mỗi gợi ý một quyết định: ghi lại ⇒
+  từ chối (CLI exit 1, API 409) trừ khi `--replace` / `replace: true`. Chấp nhận/sửa ⇒ follow-up sau
+  `followup_days` (3/7/14). Đo: trước = [ngày làm − h, ngày làm − 1], sau = [ngày làm, ngày làm + h − 1], so với đối
+  chứng cùng loại (campaign/geo/creative cùng app không bị quyết định khác chạm) bằng difference-in-differences trên log
+  chỉ số, khoảng tin cậy bootstrap theo ngày; không có đối chứng ⇒ chỉ trước/sau (ghi rõ). Mẫu < `min_n` ⇒ "chưa kết
+  luận"; thiếu số quá `data_wait_days` ⇒ `no_data`. Riêng **đổi ngân sách**: so install (hoặc revenue)/ngày thực tế
+  với cận dưới dự báo của đường cong, nhân trôi thị trường của đối chứng (tăng budget thì install tăng máy móc nên
+  không so trước/sau). **Thử geo mới**: chưa có số trước ⇒ thường `no_data`, loại này hầu như không được hiệu chỉnh.
+  Độ tin cậy lần sau co Beta về tỉ lệ đúng theo loại
+  (`prior_strength`). Đây là kiểm tra hợp lý, không thay A/B.
+- API: `GET /api/decide/alerts|board|journal`; `POST /api/decide/decisions` (ghi sổ local, không đụng nền tảng — D-8).
+  Web: tab Quyết định / Cảnh báo / Sổ quyết định (`#/decide`, `#/alerts`, `#/journal`).
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,

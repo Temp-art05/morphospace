@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   fetchAxes,
   fetchPoints,
@@ -22,10 +22,14 @@ import InfoButton from "./components/InfoButton";
 import MapView from "./components/MapView";
 import SearchBox from "./components/SearchBox";
 import { TERRAIN_GRADIENT } from "./components/TerrainLayer";
+import AlertsPage from "./components/AlertsPage";
+import DecidePage from "./components/DecidePage";
+import JournalPage from "./components/JournalPage";
+import { PAGES } from "./pages";
 
 type Ranges = Record<string, [number, number]>;
 
-export default function App() {
+function MapPage({ nav }: { nav: ReactNode }) {
   const [colorBy, setColorBy] = useState("cluster");
   const [source, setSource] = useState<string | null>(null);
   const [axes, setAxes] = useState<AxisDef[]>([]);
@@ -155,6 +159,7 @@ export default function App() {
       <header className="topbar">
         <h1>Morphospace</h1>
         <span className="subtitle">Bản đồ creative</span>
+        {nav}
         {data?.space && (
           <span className="space-meta muted small">
             {data.space.n.toLocaleString("vi-VN")} creative · {data.space.method} · dựng{" "}
@@ -351,6 +356,67 @@ export default function App() {
             </section>
           )}
         </aside>
+      </main>
+    </div>
+  );
+}
+
+type PageId = (typeof PAGES)[number]["id"];
+
+const TAB_LABELS: Record<PageId, string> = {
+  map: "Bản đồ",
+  decide: "Quyết định",
+  alerts: "Cảnh báo",
+  journal: "Sổ quyết định",
+};
+
+// Điều hướng bằng hash (#/decide…), vì server tĩnh không trả SPA fallback cho /decide.
+function pageFromHash(hash: string): PageId {
+  const found = PAGES.find((p) => p.path.startsWith("#") && p.path === hash);
+  return found ? found.id : "map";
+}
+
+function TabBar({ current }: { current: PageId }) {
+  return (
+    <nav aria-label="Trang" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      {PAGES.map((p) => (
+        <a
+          key={p.id}
+          href={p.path === "/" ? "#/" : p.path}
+          className={`chip${p.id === current ? " active" : ""}`}
+          aria-current={p.id === current ? "page" : undefined}
+          style={{ textDecoration: "none" }}
+        >
+          {TAB_LABELS[p.id]}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+export default function App() {
+  const [page, setPage] = useState<PageId>(() => pageFromHash(window.location.hash));
+
+  useEffect(() => {
+    const onHash = () => setPage(pageFromHash(window.location.hash));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  const nav = <TabBar current={page} />;
+  if (page === "map") return <MapPage nav={nav} />;
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <h1>Morphospace</h1>
+        <span className="subtitle">{TAB_LABELS[page]}</span>
+        {nav}
+      </header>
+      <main style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 12 }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+          {page === "decide" ? <DecidePage /> : page === "alerts" ? <AlertsPage /> : <JournalPage />}
+        </div>
       </main>
     </div>
   );

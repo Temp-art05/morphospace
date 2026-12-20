@@ -248,3 +248,36 @@ geo_competitor_weight = 0.1
 
 [ua.max_marginal_cpi]      # app → trần CPI biên USD (mặc định 1,5 × [decide.target_cpi])
 # "com.example.game" = 2.5
+
+[alerts]                   # cảnh báo hằng ngày (ms ua daily); mặc định theo UAtlas
+cpi_spike_ratio = 1.5      # CPI ngày > 1,5 × CPI 7 ngày trước
+cpi_spike_min_installs = 10
+ctr_drop_ratio = 0.7       # CTR 3 ngày < 0,7 × 7 ngày trước đó
+ctr_min_impressions = 5000
+ecpm_drop_pct = 30         # eCPM / show rate giảm > 30 % so với ngày trước
+ecpm_min_impressions = 1000
+admob_drop_ratio = 0.1     # revenue AdMob < 0,1 × TB 7 ngày
+admob_min_avg7_usd = 1.0
+tracking_min_installs = 10 # spend > 0 mà 0 install, khi 7 ngày trước có ≥ 10 install
+spend_cap_pct = 90         # spend ngày ≥ 90 % budget ngày
+fatigue_days_ahead = 7     # creative P6 dự báo hết hiệu quả trong ≤ 7 ngày
+reopen_hours = 6           # tái phát trong ≤ 6 giờ sau khi đóng ⇒ mở lại
+disabled = []              # vd ["fatigue_soon"]
+
+[alerts.severity]          # kind → low | medium | high | critical
+# cpi_spike = "critical"
+
+[board]                    # bảng quyết định tuần + sổ quyết định (ms ua weekly|board|decide|followup|journal)
+max_per_app = 10
+followup_days = [3, 7, 14]
+min_n = 10                 # install (click với CTR) tối thiểu mỗi cửa sổ, ít hơn ⇒ chưa kết luận
+ci = 0.9
+bootstrap = 500
+seed = 42
+prior_strength = 10        # quan sát giả của prior khi hiệu chỉnh độ tin cậy
+data_wait_days = 7         # quá hạn bao nhiêu ngày mà thiếu số ⇒ no_data
+geo_top = 3
+reports_dir = "reports"    # tương đối data_dir
+
+[board.kind_weight]        # kind → hệ số ưu tiên (mặc định 1)
+# budget = 1.5
