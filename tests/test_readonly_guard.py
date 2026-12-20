@@ -36,6 +36,8 @@ ALLOWED_CALLS = {
     ("intake/store.py", "play_token"),
     ("intake/store.py", "_create_edit"),
     ("intake/store.py", "_store_file"),
+    # P9 domain store_listing: ảnh variant vào MediaStore LOCAL của kho domain (`MediaStore.put`)
+    ("domains/store_listing/importer.py", "_put_image"),
     # route FastAPI `@app.post` P14 chỉ ghi kho LOCAL (app, app_media, app_profile, competitor_set, tệp
     # gói) hoặc
     # mở tiến trình con `ms app run` trên máy — không phải lời gọi HTTP ra nền tảng quảng cáo

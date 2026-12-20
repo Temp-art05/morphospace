@@ -16,6 +16,7 @@ from datetime import datetime
 
 import pandas as pd
 
+from morphospace import domains
 from morphospace.disk import ensure_free
 from morphospace.predict import evaluate as ev
 from morphospace.predict import explain, rank, terrain
@@ -86,14 +87,18 @@ def train(cfg, con, vdb, *, backend: str | None = None, genre_prefix: str | None
     seed = pc.seed if seed is None else seed
     hyper = _hyper(pc)
     ranker = rank.make_ranker(backend, hyper)  # backend hỏng ⇒ báo ngay, trước khi nạp dữ liệu
-    df = F.load_frame(con, vdb, cfg, genre_prefix=genre_prefix)
+    dom = domains.current(cfg)
+    rule_version = dom.rule_version(cfg)
+    df = dom.load_train_frame(con, vdb, cfg, genre_prefix=genre_prefix)
     if df.empty:
         scope = f" cho dòng app `{genre_prefix}`" if genre_prefix else ""
-        raise NoLabels(f"chưa có nhãn{scope} (rule {cfg.label.rule_version}): chạy `ms label build` trước")
+        flag = "" if dom.name == domains.DEFAULT else f" --domain {dom.name}"
+        raise NoLabels(f"chưa có nhãn{scope} (rule {rule_version}): chạy `ms label build{flag}` trước")
     tr_w, te_w = rank.time_split(df["week"], pc.test_frac)
     tr = df[df["week"].isin(tr_w)].sort_values(["context", "creative_id"]).reset_index(drop=True)
     te = df[df["week"].isin(te_w)].sort_values(["context", "creative_id"]).reset_index(drop=True)
-    pipe = F.FeaturePipeline(pca_dim=pc.pca_dim, seed=seed).fit(tr)
+    axis_names = None if dom.name == domains.DEFAULT else dom.axes.names  # ua_app: pipeline y như trước P9
+    pipe = F.FeaturePipeline(pca_dim=pc.pca_dim, seed=seed, axis_names=axis_names).fit(tr)
     ftr, fte = pipe.transform(tr), pipe.transform(te)
     ranker.fit(ftr.X, ftr.y, _group_sizes(ftr.context), categorical=ftr.categorical, seed=seed)
     scores = ranker.predict(fte.X)
@@ -131,9 +136,10 @@ def train(cfg, con, vdb, *, backend: str | None = None, genre_prefix: str | None
         "train_weeks": [str(w) for w in tr_w],
         "test_weeks": [str(w) for w in te_w],
         "feature_names": ftr.names,
-        "rule_version": cfg.label.rule_version,
+        "rule_version": rule_version,
         "genre_prefix": genre_prefix,
         "artifact_dir": rel,
+        "domain": dom.name,
     }
     (d / "meta.json").write_text(json.dumps({"run_id": run_id, **params}, indent=2))
     con.execute(
@@ -176,7 +182,7 @@ def score(cfg, con, vdb, *, run_id: str | None = None, creative_ids: list[str] |
         raise NoModel(f"thiếu artifact của {run_id} ở {d}: train lại bằng `ms predict train`")
     ranker = rank.load_ranker(params["backend"], d)
     pipe: F.FeaturePipeline = joblib.load(d / "pipeline.joblib")
-    df = F.load_score_frame(con, vdb, cfg, creative_ids=creative_ids)
+    df = domains.current(cfg).load_score_frame(con, vdb, cfg, creative_ids=creative_ids)
     n_unknown = 0
     if creative_ids is not None and not df.empty:
         # creative không có embedding lẫn trục: mọi đặc trưng trống ⇒ điểm vô nghĩa, không ghi

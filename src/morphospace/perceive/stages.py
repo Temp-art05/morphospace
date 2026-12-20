@@ -10,6 +10,7 @@ from collections.abc import Callable
 import numpy as np
 
 from morphospace.config import Perceive
+from morphospace.domains.tags import TagRow, TagSchema, TagSchemaError
 from morphospace.perceive import color as C
 from morphospace.perceive import masks as M
 from morphospace.perceive import media_io, tag_schema
@@ -224,10 +225,16 @@ class TaggerStage(EngineStage):
     requires = ("hook",)
     optional = ("shots", "ocr", "asr", "color", "quality", "segment", "saliency")
 
-    def __init__(self, engine: TagClient, p: Perceive, charge: Callable[[float], None] | None = None):
+    def __init__(self, engine: TagClient, p: Perceive, charge: Callable[[float], None] | None = None,
+                 schema: TagSchema | None = None):  # fmt: skip
         super().__init__(engine)
         self.p = p
         self.charge = charge
+        self.schema = schema or tag_schema.SCHEMA  # schema tag của domain (mặc định ua_app tags-v1)
+
+    def segments(self, kind: str) -> tuple[str, ...]:
+        want = ("full", "hook") if kind == "video" else ("full",)
+        return tuple(s for s in want if s in self.schema.segments)
 
     def _frames(self, it: Item, segment: str) -> np.ndarray:
         if it.info.kind == "image":
@@ -236,8 +243,8 @@ class TaggerStage(EngineStage):
         fps = min(self.p.fps_hook, 4 / max(end, 1e-3))
         return media_io.item_frames(it.path, it.info, fps, 0.0, end, self.p.max_side).frames[:4]
 
-    def tag_one(self, it: Item, segment: str) -> tuple[dict, list[tag_schema.TagRow]]:
-        schema = tag_schema.json_schema(segment)
+    def tag_one(self, it: Item, segment: str) -> tuple[dict, list[TagRow]]:
+        schema = self.schema.json_schema(segment)
         frames = self._frames(it, segment)
         ctx = tag_context(it)
         err: Exception | None = None
@@ -246,8 +253,8 @@ class TaggerStage(EngineStage):
                 self.charge(self.engine.estimate_usd(it, segment))
             payload = self.engine.tag(it, segment, frames, schema, ctx)
             try:
-                return payload, tag_schema.validate(payload, source="inferred", segment=segment)
-            except tag_schema.TagSchemaError as e:
+                return payload, self.schema.validate(payload, source="inferred", segment=segment)
+            except TagSchemaError as e:
                 err = e
         raise ValueError(f"tagger trả sai schema 2 lần: {err}")
 
@@ -258,7 +265,7 @@ class TaggerStage(EngineStage):
         for it in items:
             raw, tags = {}, []
             try:
-                for seg in ("full", "hook") if it.info.kind == "video" else ("full",):
+                for seg in self.segments(it.info.kind):
                     payload, rows = self.tag_one(it, seg)
                     raw[seg] = payload
                     tags += [TagOut(r.field, r.value, r.confidence, r.segment, r.source) for r in rows]
@@ -269,6 +276,6 @@ class TaggerStage(EngineStage):
                 err = f"{type(e).__name__}: {e}"[:300]
                 out.append(StageResult(it.creative_id, status="failed", error=err))
                 continue
-            out.append(StageResult(it.creative_id, output={"raw": raw, "schema": tag_schema.SCHEMA_VERSION},
+            out.append(StageResult(it.creative_id, output={"raw": raw, "schema": self.schema.version},
                                    tags=tags))  # fmt: skip
         return out

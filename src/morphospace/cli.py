@@ -13,6 +13,7 @@ from morphospace.budget import month_spent
 from morphospace.causal.cli import causal_app, exp_app
 from morphospace.decide.cli import ua_app
 from morphospace.disk import free_gb
+from morphospace.domains.cli import domains_app
 from morphospace.dynamics.cli import dynamics_app
 from morphospace.ecology.cli import ecology_app
 from morphospace.generate.cli import generate_app
@@ -45,6 +46,7 @@ app.add_typer(exp_app, name="exp")
 app.add_typer(generate_app, name="generate")
 app.add_typer(bandit_app, name="bandit")
 app.add_typer(app_cmd, name="app")
+app.add_typer(domains_app, name="domains")
 
 
 @app.command()

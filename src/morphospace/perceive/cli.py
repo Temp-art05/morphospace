@@ -6,9 +6,8 @@ from pathlib import Path
 
 import typer
 
-from morphospace import config as cfg_mod
+from morphospace.domains.cli import domain_option, load_cfg, open_con
 from morphospace.perceive.base import STAGE_NAMES, BackendUnavailable
-from morphospace.store import db
 
 perceive_app = typer.Typer(
     help="Nhận thức: tách cảnh, hook, OCR/ASR, embedding, màu, chất lượng, tag cho từng creative.",
@@ -16,12 +15,9 @@ perceive_app = typer.Typer(
 )
 
 
-def _open():
-    c = cfg_mod.load()
-    if not c.db_path.exists():
-        typer.echo("Chưa có kho: chạy `ms init` trước.", err=True)
-        raise typer.Exit(2)
-    return c, db.connect(c.db_path)
+def _open(domain: str | None = None):
+    c = load_cfg(domain)
+    return c, open_con(c)
 
 
 def _split(s: str | None) -> list[str] | None:
@@ -36,11 +32,12 @@ def run(
     force: bool = typer.Option(False, "--force", help="Bỏ cache, tính lại."),
     batch: int = typer.Option(None, min=1, help="Số creative mỗi lô (mặc định 8)."),
     limit: int = typer.Option(None, min=1, help="Chỉ N creative đầu."),
+    domain: str = domain_option(),
 ) -> None:
     """Chạy pipeline; phần đã có trong cache được bỏ qua."""
     from morphospace.perceive.pipeline import build_stages, run_pipeline
 
-    c, con = _open()
+    c, con = _open(domain)
     only = _split(stages)
     bad = [s for s in only or [] if s not in STAGE_NAMES]
     if bad:
@@ -67,11 +64,13 @@ def run(
 
 
 @perceive_app.command("status")
-def status(creative: str = typer.Option(None, "--creative", help="Chỉ một creative.")) -> None:
+def status(
+    creative: str = typer.Option(None, "--creative", help="Chỉ một creative."), domain: str = domain_option()
+) -> None:
     """Bảng khâu × done/skipped/failed/unavailable."""
     from morphospace.perceive.pipeline import status_table
 
-    _, con = _open()
+    _, con = _open(domain)
     rows = status_table(con, creative)
     if not rows:
         typer.echo("chưa chạy khâu nào: `ms perceive run`")

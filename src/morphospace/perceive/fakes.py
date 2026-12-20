@@ -168,6 +168,9 @@ class FakeTagClient(_Fake):
         n_shots = _feat(ctx, "pace.n_shots@full", 1.0) or 1.0
         has_text = bool(context.get("ocr_text"))
         has_speech = bool(context.get("asr_text"))
+        title = str(schema.get("title", ""))
+        if title and not title.startswith(f"{tag_schema.SCHEMA_VERSION}:"):
+            return _generic_tags(item, schema, ctx, has_text)  # schema domain khác (P9)
         if segment == "hook":
             vals = {
                 "hook_type": "text_only" if has_text else ("demo" if n_shots > 1 else "other"),
@@ -206,6 +209,36 @@ class FakeTagClient(_Fake):
                 vals[f] = not vals[f]
         allowed = set(schema.get("properties", {}))
         return {k: {"value": v, "confidence": 0.8} for k, v in vals.items() if not allowed or k in allowed}
+
+
+def _generic_tags(item: Item, schema: dict, ctx: dict, has_text: bool) -> dict:
+    """Tag giả tất định cho schema bất kỳ (domain ngoài ua_app): bool/enum suy từ đặc trưng có sẵn + băm id.
+
+    Có chủ đích nối vài trường với đặc trưng thật (chữ OCR, màu, lofi) để trục của domain có tín hiệu."""
+    import hashlib
+
+    colorful = _feat(ctx, "color.colourfulness@full", 0.0) or 0.0
+    warm = _feat(ctx, "color.warm_ratio@full", 0.0) or 0.0
+    lofi = _feat(ctx, "quality.lofi_score@full", 0.5) or 0.0
+    hints = {
+        "caption_present": has_text,
+        "polish": "lofi" if lofi > 0.6 else ("polished" if lofi < 0.3 else "mid"),
+        "palette_temperature": "warm" if warm > 0.5 else ("cool" if colorful > 20 else "neutral"),
+    }  # fmt: skip
+    out = {}
+    for name, prop in schema.get("properties", {}).items():
+        vs = prop.get("properties", {}).get("value", {})
+        h = int(hashlib.sha256(f"{item.creative_id}|{name}".encode()).hexdigest()[:8], 16)
+        if name in hints and (vs.get("type") == "boolean" or hints[name] in vs.get("enum", [])):
+            v = hints[name]
+        elif vs.get("type") == "boolean":
+            v = bool(h % 2)
+        elif vs.get("type") == "array":
+            v = [vs["items"]["enum"][h % len(vs["items"]["enum"])]]
+        else:
+            v = vs["enum"][h % len(vs["enum"])]
+        out[name] = {"value": v, "confidence": 0.8}
+    return out
 
 
 EMBED_DIMS = {"embed_semantic": ("siglip2", 1152), "embed_visual": ("dinov3-l", 1024),

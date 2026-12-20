@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from morphospace.domains.tags import schema_for
 from morphospace.perceive import tag_schema
 from morphospace.perceive.backends._common import (
     TAG_SYSTEM,
@@ -18,6 +19,7 @@ from morphospace.perceive.backends._common import (
     parse_json_object,
     pick_frames,
     tag_prompt,
+    tag_system,
 )
 from morphospace.perceive.base import Item
 
@@ -46,6 +48,7 @@ class QwenTaggerMlx(EngineBase):
     def tag(self, item: Item, segment: str, frames: np.ndarray, schema: dict, context: dict) -> dict:
         frames = pick_frames(np.asarray(frames, dtype=np.uint8), int(self.opts.get("max_frames", MAX_FRAMES)))
         prompt = tag_prompt(segment, schema, context, n_frames=len(frames))
+        self._system = tag_system(schema)  # theo domain của schema; `_generate` đọc
         err = ""
         for attempt in range(2):
             text = prompt if attempt == 0 else f"{prompt}\nYour previous answer was invalid ({err}). Fix it."
@@ -53,7 +56,7 @@ class QwenTaggerMlx(EngineBase):
             raw = self._generate(text, frames)
             try:
                 payload = parse_json_object(raw)
-                tag_schema.validate(payload, source="inferred", segment=segment)
+                schema_for(schema, tag_schema.SCHEMA).validate(payload, source="inferred", segment=segment)
                 return payload
             except ValueError as e:  # TagSchemaError, JSONDecodeError là ValueError
                 err = str(e)[:200]
@@ -69,8 +72,9 @@ class QwenTaggerMlx(EngineBase):
                 p = Path(d) / f"f{i}.png"
                 Image.fromarray(f, "RGB").save(p)
                 paths.append(str(p))
+            system = getattr(self, "_system", TAG_SYSTEM)
             prompt = self._pu.apply_chat_template(
-                self._proc, self._model.config, f"{TAG_SYSTEM}\n\n{text}", num_images=len(paths)
+                self._proc, self._model.config, f"{system}\n\n{text}", num_images=len(paths)
             )
             out = self._vlm.generate(
                 self._model, self._proc, prompt, image=paths or None, max_tokens=MAX_TOKENS,

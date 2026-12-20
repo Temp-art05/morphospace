@@ -530,6 +530,17 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (app_id, run_id)
     );
     """,
+    # 15: domain plugin (P9): dấu domain của kho (kho tách theo domain), số liệu thí nghiệm store listing
+    # (domain `store_listing`; kho ua_app để trống bảng này)
+    """
+    CREATE TABLE store_meta (key VARCHAR PRIMARY KEY, value VARCHAR);
+    CREATE TABLE listing_metric (
+        date DATE, store VARCHAR, app_id VARCHAR, experiment_id VARCHAR, variant VARCHAR, locale VARCHAR,
+        creative_id VARCHAR, visitors DOUBLE, installs DOUBLE, extra JSON,
+        created_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (date, store, app_id, experiment_id, variant, locale)
+    );
+    """,
 ]
 
 
