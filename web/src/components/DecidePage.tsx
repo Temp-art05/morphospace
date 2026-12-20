@@ -88,19 +88,7 @@ function DecisionForm({
   };
 
   return (
-    <form
-      onSubmit={submit}
-      style={{
-        marginTop: 8,
-        padding: 8,
-        border: "1px solid var(--border)",
-        borderRadius: 8,
-        background: "var(--bg)",
-        display: "flex",
-        flexDirection: "column",
-        gap: 6,
-      }}
-    >
+    <form onSubmit={submit} className="decide-form">
       <div className="panel-head" style={{ marginBottom: 0 }}>
         <strong className="small">{VERDICT_LABEL[verdict]} gợi ý</strong>
         <InfoButton id="ua.decide" label="Ghi quyết định" />
@@ -132,23 +120,23 @@ function RecRow({ rec, onSaved }: { rec: Rec; onSaved: () => void }) {
   const open = rec.status === "open";
 
   return (
-    <li style={{ padding: "8px 0", borderBottom: "1px solid var(--border)" }}>
-      <div className="dyn-row" style={{ flexWrap: "wrap" }}>
-        <strong style={{ flex: "1 1 240px", minWidth: 0 }}>{rec.action}</strong>
-        <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+    <li className={`rec-row${open ? "" : " closed"}`}>
+      <div className="rec-head">
+        <strong className="rec-action">{rec.action}</strong>
+        <span className="rec-badges">
           <EvidenceBadge r={rec} />
           <span className="dyn-badge">{STATUS_LABEL[rec.status] ?? rec.status}</span>
         </span>
       </div>
       {rec.target && <div className="muted small">Đối tượng: {rec.target}</div>}
       {rec.rationale && <div className="small">{rec.rationale}</div>}
-      <div className="small muted" style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 2 }}>
+      <div className="rec-meta small muted">
         <span>Độ tin: {rec.confidence != null ? `${Math.round(rec.confidence * 100)} %` : "—"}</span>
         {impact && <span>Tác động dự kiến: {impact}</span>}
         {rec.expected_impact?.note && <span>{rec.expected_impact.note}</span>}
       </div>
       {open && verdict === null && (
-        <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+        <div className="rec-actions">
           <button type="button" className="primary" onClick={() => setVerdict("accept")}>
             Chấp nhận
           </button>
@@ -237,7 +225,7 @@ export default function DecidePage() {
                 <h4>
                   {GROUP_LABEL[g]} <span className="muted small">({groups.get(g)!.length})</span>
                 </h4>
-                <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                <ul className="card-list">
                   {groups.get(g)!.map((r) => (
                     <RecRow key={r.id} rec={r} onSaved={() => setReload((n) => n + 1)} />
                   ))}

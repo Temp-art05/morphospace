@@ -380,14 +380,13 @@ function pageFromHash(hash: string): PageId {
 
 function TabBar({ current }: { current: PageId }) {
   return (
-    <nav aria-label="Trang" style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+    <nav aria-label="Trang" className="tabs">
       {PAGES.map((p) => (
         <a
           key={p.id}
           href={p.path === "/" ? "#/" : p.path}
-          className={`chip${p.id === current ? " active" : ""}`}
+          className={`tab${p.id === current ? " active" : ""}`}
           aria-current={p.id === current ? "page" : undefined}
-          style={{ textDecoration: "none" }}
         >
           {TAB_LABELS[p.id]}
         </a>
@@ -415,8 +414,8 @@ export default function App() {
         <span className="subtitle">{TAB_LABELS[page]}</span>
         {nav}
       </header>
-      <main style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 12 }}>
-        <div style={{ maxWidth: 1100, margin: "0 auto" }}>
+      <main className="page">
+        <div className="page-inner">
           {page === "decide" ? (
             <DecidePage />
           ) : page === "alerts" ? (
