@@ -103,6 +103,16 @@ REGISTRY: dict[str, ModelSpec] = {
             "claude-brief", "brief", "claude-sonnet-5-5", "API", True, 0, "api", local=False,
             version="sonnet-5-5", extra="cloud", stage="brief",
         ),
+        # --- Nhập app (P14): hồ sơ app bằng LLM (API, qua budget); model nhỏ trước, model lớn khi
+        # tin cậy thấp ---
+        ModelSpec(
+            "claude-profile", "app-profile", "claude-haiku-5-5", "API", True, 0, "api", local=False,
+            version="haiku-5-5", extra="cloud", stage="app-profile",
+        ),
+        ModelSpec(
+            "claude-profile-escalate", "app-profile", "claude-sonnet-5-5", "API", True, 0, "api", local=False,
+            version="sonnet-5-5", extra="cloud", stage="app-profile",
+        ),
         # Bị chặn: giữ trong bảng để guard báo lý do rõ ràng
         ModelSpec(
             "flux2-klein-9b", "edit", "black-forest-labs/FLUX.2-klein-9B", "FLUX-NC", False, 18, stage="edit"

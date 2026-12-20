@@ -5,4 +5,5 @@ export const PAGES = [
   { id: "decide", path: "#/decide", help: "ua.board" },
   { id: "alerts", path: "#/alerts", help: "ua.daily" },
   { id: "journal", path: "#/journal", help: "ua.journal" },
+  { id: "apps", path: "#/apps", help: "app.wizard" },
 ] as const;

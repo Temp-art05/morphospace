@@ -25,6 +25,7 @@ import { TERRAIN_GRADIENT } from "./components/TerrainLayer";
 import AlertsPage from "./components/AlertsPage";
 import DecidePage from "./components/DecidePage";
 import JournalPage from "./components/JournalPage";
+import AppWizard from "./components/AppWizard";
 import { PAGES } from "./pages";
 
 type Ranges = Record<string, [number, number]>;
@@ -368,6 +369,7 @@ const TAB_LABELS: Record<PageId, string> = {
   decide: "Quyết định",
   alerts: "Cảnh báo",
   journal: "Sổ quyết định",
+  apps: "App mới",
 };
 
 // Điều hướng bằng hash (#/decide…), vì server tĩnh không trả SPA fallback cho /decide.
@@ -415,7 +417,15 @@ export default function App() {
       </header>
       <main style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 12 }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
-          {page === "decide" ? <DecidePage /> : page === "alerts" ? <AlertsPage /> : <JournalPage />}
+          {page === "decide" ? (
+            <DecidePage />
+          ) : page === "alerts" ? (
+            <AlertsPage />
+          ) : page === "apps" ? (
+            <AppWizard />
+          ) : (
+            <JournalPage />
+          )}
         </div>
       </main>
     </div>

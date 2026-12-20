@@ -31,8 +31,14 @@ def synthetic_units(
 ) -> dict:
     theta = {"color": 0.4, "text": 0.0} if theta is None else theta
     rng = np.random.default_rng(seed)
-    con.execute("INSERT INTO app VALUES ('app-g', 'Game', 'g', 'android', 'game', 'game/puzzle/match3')")
-    con.execute("INSERT INTO app VALUES ('app-t', 'Tool', 't', 'android', 'tool', 'tool/photo')")
+    con.execute(
+        "INSERT INTO app (id, name, store_id, platform, category, genre_path) "
+        "VALUES ('app-g', 'Game', 'g', 'android', 'game', 'game/puzzle/match3')"
+    )
+    con.execute(
+        "INSERT INTO app (id, name, store_id, platform, category, genre_path) "
+        "VALUES ('app-t', 'Tool', 't', 'android', 'tool', 'tool/photo')"
+    )
     for app in ("app-g", "app-t"):
         con.execute(
             "INSERT INTO ad_entity (network, kind, ext_id, parent_ext_id, app_id, objective) "

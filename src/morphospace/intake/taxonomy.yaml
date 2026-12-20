@@ -1,0 +1,117 @@
+# Cây dòng app mặc định (P14). Ghi đè bằng `config/taxonomy.yaml` ở gốc repo (cùng định dạng).
+# `paths`: nhánh lá; nút trung gian và nút `other` ở mỗi tầng được thêm tự động.
+# `store_map`: thể loại App Store / mã thể loại Google Play → nhánh (so khớp không phân biệt hoa thường).
+paths:
+  - game/puzzle/match3
+  - game/puzzle/block
+  - game/puzzle/merge
+  - game/puzzle/word
+  - game/puzzle/sort
+  - game/puzzle/jigsaw
+  - game/puzzle/sim
+  - game/puzzle/new
+  - game/casual/idle
+  - game/casual/merge
+  - game/casual/hypercasual
+  - game/casual/simulation
+  - game/arcade/runner
+  - game/arcade/shooter
+  - game/action/rpg
+  - game/strategy/4x
+  - game/strategy/tower_defense
+  - game/card/solitaire
+  - game/board/classic
+  - game/casino/slots
+  - game/sports/football
+  - game/racing/car
+  - app/utility/cleaner
+  - app/utility/vpn
+  - app/utility/battery
+  - app/utility/file_manager
+  - app/utility/scanner
+  - app/utility/translator
+  - app/photo/editor
+  - app/photo/ai_art
+  - app/photo/collage
+  - app/video/editor
+  - app/video/player
+  - app/productivity/notes
+  - app/productivity/calendar
+  - app/health/fitness
+  - app/health/sleep
+  - app/education/language
+  - app/lifestyle/wallpaper
+  - app/lifestyle/ringtone
+  - app/social/chat
+  - app/music/player
+  - app/finance/budget
+store_map:
+  Games: game
+  Puzzle: game/puzzle
+  Word: game/puzzle/word
+  Casual: game/casual
+  Simulation: game/casual/simulation
+  Arcade: game/arcade
+  Action: game/action
+  Role Playing: game/action/rpg
+  Adventure: game/action
+  Strategy: game/strategy
+  Card: game/card
+  Board: game/board
+  Casino: game/casino
+  Sports: game/sports
+  Racing: game/racing
+  Family: game/casual
+  GAME: game
+  GAME_PUZZLE: game/puzzle
+  GAME_WORD: game/puzzle/word
+  GAME_CASUAL: game/casual
+  GAME_SIMULATION: game/casual/simulation
+  GAME_ARCADE: game/arcade
+  GAME_ACTION: game/action
+  GAME_ROLE_PLAYING: game/action/rpg
+  GAME_STRATEGY: game/strategy
+  GAME_CARD: game/card
+  GAME_BOARD: game/board
+  GAME_CASINO: game/casino
+  GAME_SPORTS: game/sports
+  GAME_RACING: game/racing
+  Utilities: app/utility
+  TOOLS: app/utility
+  Tools: app/utility
+  Productivity: app/productivity
+  PRODUCTIVITY: app/productivity
+  Photo & Video: app/photo
+  PHOTOGRAPHY: app/photo
+  Photography: app/photo
+  VIDEO_PLAYERS: app/video
+  Video Players & Editors: app/video
+  Health & Fitness: app/health
+  HEALTH_AND_FITNESS: app/health
+  Education: app/education
+  EDUCATION: app/education
+  Lifestyle: app/lifestyle
+  LIFESTYLE: app/lifestyle
+  PERSONALIZATION: app/lifestyle
+  Personalization: app/lifestyle
+  Social Networking: app/social
+  SOCIAL: app/social
+  COMMUNICATION: app/social
+  Music: app/music
+  MUSIC_AND_AUDIO: app/music
+  Finance: app/finance
+  FINANCE: app/finance
+  # mã thể loại App Store Connect API
+  GAMES: game
+  GAMES_PUZZLE: game/puzzle
+  GAMES_WORD: game/puzzle/word
+  GAMES_CASUAL: game/casual
+  GAMES_SIMULATION: game/casual/simulation
+  GAMES_ARCADE: game/arcade
+  GAMES_ACTION: game/action
+  GAMES_STRATEGY: game/strategy
+  GAMES_CARD: game/card
+  GAMES_BOARD: game/board
+  UTILITIES: app/utility
+  PHOTO_AND_VIDEO: app/photo
+  HEALTH_AND_FITNESS_IOS: app/health

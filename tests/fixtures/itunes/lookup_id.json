@@ -1,0 +1,30 @@
+{
+  "resultCount": 1,
+  "results": [
+    {
+      "kind": "software",
+      "trackId": 1234567890,
+      "trackName": "Gem Swap Quest",
+      "bundleId": "com.example.gemswap",
+      "artistName": "Example Studio",
+      "sellerName": "Example Studio LLC",
+      "description": "Match colorful gems in this relaxing puzzle adventure. Swap gems, clear boards and unlock new worlds. Play offline, daily rewards, hundreds of levels.",
+      "genres": ["Games", "Puzzle", "Casual"],
+      "primaryGenreName": "Games",
+      "genreIds": ["6014", "7012", "7003"],
+      "averageUserRating": 4.6,
+      "userRatingCount": 12873,
+      "languageCodesISO2A": ["EN", "VI"],
+      "contentAdvisoryRating": "4+",
+      "price": 0.0,
+      "trackViewUrl": "https://apps.apple.com/us/app/gem-swap-quest/id1234567890?uo=4",
+      "artworkUrl512": "https://is1-ssl.mzstatic.com/image/thumb/fake/icon512.png",
+      "screenshotUrls": [
+        "https://is1-ssl.mzstatic.com/image/thumb/fake/s1.png",
+        "https://is1-ssl.mzstatic.com/image/thumb/fake/s2.png",
+        "https://is1-ssl.mzstatic.com/image/thumb/fake/s3.png"
+      ],
+      "ipadScreenshotUrls": []
+    }
+  ]
+}

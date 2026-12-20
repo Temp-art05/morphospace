@@ -857,3 +857,247 @@ export function fetchDecideJournal(signal?: AbortSignal): Promise<JournalRespons
 export function postDecision(input: DecisionInput): Promise<DecisionResult> {
   return postJson<DecisionResult>("/api/decide/decisions", input);
 }
+
+// ---- P14: nhập app → quy trình một nút (/api/apps*) ----
+
+export type Platform = "ios" | "android";
+export type RunStatus = "running" | "done" | "failed";
+
+export interface AppRow {
+  id: string;
+  name: string | null;
+  platform: string | null;
+  store_id: string | null;
+  bundle_id: string | null;
+  developer: string | null;
+  genre_path: string | null;
+  owned: boolean | null;
+  intake_source: string | null;
+  icon_sha: string | null;
+  profile_status: "draft" | "confirmed" | null;
+  n_selected: number;
+  last_run: { run_id: string; status: RunStatus; finished_at: string | null } | null;
+}
+
+export interface AppsResponse {
+  items: AppRow[];
+  hint: string | null;
+}
+
+export interface AppImage {
+  name: string;
+  data_b64: string;
+}
+
+export interface AppCreateInput {
+  ref?: string;
+  platform?: Platform;
+  country?: string;
+  owned?: boolean;
+  name?: string;
+  description?: string;
+  images?: AppImage[];
+}
+
+export interface AppCreateResult {
+  app_id: string;
+  created: boolean;
+  source: string;
+  messages: string[];
+}
+
+export interface AppDetail {
+  app: AppRow & {
+    description: string | null;
+    store_genres: string[];
+    rating: number | null;
+    rating_count: number | null;
+    languages: string[];
+    countries: string[];
+    store_url: string | null;
+  };
+  media: { kind: "icon" | "screenshot"; ord: number; sha: string }[];
+}
+
+export interface ProfileAudience {
+  segments: string[];
+  age_band: string;
+  interests: string[];
+  motivations: string[];
+  languages: string[];
+}
+
+export interface ProfileFields {
+  genre_path: string;
+  features: string[];
+  audience: ProfileAudience;
+  usp: string[];
+  keywords: string[];
+  tone: string;
+  monetization_hint: string;
+}
+
+export interface AppProfile {
+  version: number;
+  status: "draft" | "confirmed";
+  genre_path: string;
+  fields: ProfileFields;
+  confidence: Record<string, number>;
+  backend: string;
+  model: string;
+  created_at: string;
+  confirmed_at: string | null;
+}
+
+export interface ProfileResponse {
+  profile: AppProfile | null;
+  fields: string[];
+  taxonomy: string[];
+  hint: string | null;
+}
+
+export interface ProfileAction {
+  action: "build" | "confirm";
+  backend?: "fake" | "claude";
+  edits?: Partial<ProfileFields>;
+}
+
+export interface CompetitorCand {
+  cand_key: string;
+  name: string | null;
+  store_id: string | null;
+  platform: string | null;
+  advertiser: string | null;
+  sources: string[];
+  score: number;
+  score_parts: { diandian?: number; adlib?: number; similar?: number };
+  n_ads: number;
+  selected: boolean;
+}
+
+export interface CompetitorsResponse {
+  items: CompetitorCand[];
+  hint: string | null;
+}
+
+export interface CompetitorAction {
+  action: "rank" | "select";
+  adlib?: boolean;
+  keys?: string[];
+  top?: number;
+  clear?: boolean;
+}
+
+export interface CompetitorActionResult {
+  items: CompetitorCand[];
+  n_selected: number;
+  notes: string[];
+}
+
+export const RUN_STEP_KEYS = [
+  "ingest",
+  "perceive",
+  "space",
+  "label",
+  "competitor",
+  "dynamics",
+  "causal",
+  "generate",
+  "budget",
+  "decide",
+] as const;
+export type RunStepKey = (typeof RUN_STEP_KEYS)[number];
+export type StepStatus = "pending" | "running" | "done" | "cached" | "skipped" | "failed" | "blocked";
+
+export interface RunStep {
+  step: RunStepKey;
+  step_no: number;
+  title: string;
+  status: StepStatus;
+  reason: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  usd: number;
+}
+
+export interface RunResponse {
+  run_id: string | null;
+  running: boolean;
+  status: RunStatus | null;
+  steps: RunStep[];
+  hint: string | null;
+}
+
+export interface RunStartResult {
+  run_id: string;
+  pid: number;
+}
+
+export interface PackFile {
+  name: string;
+  bytes: number;
+}
+
+export interface PackResponse {
+  path: string | null;
+  created_at: string | null;
+  files: PackFile[];
+  report_md: string | null;
+  hint: string | null;
+}
+
+const appUrl = (id: string, sub = "") => `/api/apps/${encodeURIComponent(id)}${sub}`;
+
+export function fetchApps(signal?: AbortSignal): Promise<AppsResponse> {
+  return getJson<AppsResponse>("/api/apps", signal);
+}
+
+export function createApp(input: AppCreateInput): Promise<AppCreateResult> {
+  return postJson<AppCreateResult>("/api/apps", input);
+}
+
+export function fetchApp(id: string, signal?: AbortSignal): Promise<AppDetail> {
+  return getJson<AppDetail>(appUrl(id), signal);
+}
+
+export function fetchAppProfile(id: string, signal?: AbortSignal): Promise<ProfileResponse> {
+  return getJson<ProfileResponse>(appUrl(id, "/profile"), signal);
+}
+
+export function postAppProfile(id: string, body: ProfileAction): Promise<{ profile: AppProfile }> {
+  return postJson<{ profile: AppProfile }>(appUrl(id, "/profile"), body);
+}
+
+export function fetchAppCompetitors(id: string, signal?: AbortSignal): Promise<CompetitorsResponse> {
+  return getJson<CompetitorsResponse>(appUrl(id, "/competitors"), signal);
+}
+
+export function postAppCompetitors(id: string, body: CompetitorAction): Promise<CompetitorActionResult> {
+  return postJson<CompetitorActionResult>(appUrl(id, "/competitors"), body);
+}
+
+export function fetchAppRun(id: string, signal?: AbortSignal): Promise<RunResponse> {
+  return getJson<RunResponse>(appUrl(id, "/run"), signal);
+}
+
+/** Chạy quy trình (tiến trình con của `ms serve`); `from` = chạy lại từ bước đó. 409 = đang chạy. */
+export function startAppRun(id: string, body: { from?: RunStepKey; yes?: boolean } = {}): Promise<RunStartResult> {
+  return postJson<RunStartResult>(appUrl(id, "/run"), body);
+}
+
+export function fetchAppPack(id: string, signal?: AbortSignal): Promise<PackResponse> {
+  return getJson<PackResponse>(appUrl(id, "/pack"), signal);
+}
+
+export function createAppPack(id: string, runId?: string): Promise<{ path: string; files: PackFile[] }> {
+  return postJson<{ path: string; files: PackFile[] }>(appUrl(id, "/pack"), runId ? { run_id: runId } : {});
+}
+
+/** Link tải một tệp trong gói (giữ "/" của images/…). */
+export function appPackFileUrl(id: string, name: string): string {
+  return appUrl(id, `/pack/file/${name.split("/").map(encodeURIComponent).join("/")}`);
+}
+
+export function mediaThumbUrl(sha: string): string {
+  return `/api/media/${encodeURIComponent(sha)}/thumb`;
+}

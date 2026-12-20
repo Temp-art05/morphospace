@@ -134,6 +134,11 @@ class Downloader:
                 dedup.suggest_for(self.con, sha, self.threshold)
         return sha
 
+    def download(self, a: AssetRef) -> Path:
+        """Tải một file (retry, `ensure_free`) về thư mục tạm của kho, KHÔNG ghi `creative` (vd ảnh store
+        P14). Người gọi tự chuyển vào MediaStore và xoá tệp tạm."""
+        return self._download(a)
+
     def proxy_path(self, sha: str) -> Path:
         return self.store.root / "proxy" / sha[:2] / f"{sha}.540p.mp4"
 

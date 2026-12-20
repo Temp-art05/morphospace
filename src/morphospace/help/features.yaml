@@ -901,3 +901,115 @@ features:
     cli: [ms ua journal, ms ua followup]
     api: ["/api/decide/journal"]
     web: journal
+  - id: app.add
+    cycle_step: 1
+    title: Nhập một app
+    summary: >-
+      Dán link App Store / Google Play (hoặc id, package). Máy đọc tên, mô tả, thể loại, ảnh chụp, icon, đánh giá,
+      ngôn ngữ từ nguồn hợp lệ: iTunes Lookup (App Store, công khai), Play Developer API / App Store Connect API
+      (app của mình, cần key), file xuất Diandian, hoặc bạn tự dán mô tả + ảnh nếu app chưa lên store. Không đọc
+      trang web store (Google Play không có API công khai cho app người khác: dùng Diandian hoặc nhập tay).
+    inputs: [link hoặc id store, tuỳ chọn file Diandian / mô tả + ảnh]
+    outputs: [app trong kho, ảnh store (không lẫn vào bản đồ creative)]
+    prev: decide
+    next: perceive
+    cli: ms app add
+    api: ["/api/apps"]
+    web: null
+  - id: app.list
+    cycle_step: 1
+    title: Danh sách app đã nhập
+    summary: >-
+      Mọi app đã nhập kèm dòng app, trạng thái hồ sơ (nháp / đã xác nhận), số đối thủ đã chọn và kết quả lần chạy
+      quy trình gần nhất.
+    inputs: [kho]
+    outputs: [bảng app]
+    prev: decide
+    next: perceive
+    cli: ms app list
+    api: ["/api/apps", "/api/apps/{app_id}"]
+    web: null
+  - id: app.profile
+    cycle_step: 1
+    title: Hồ sơ app
+    summary: >-
+      Máy đọc mô tả + ảnh và đoán dòng app (genre_path theo cây cấu hình được, mỗi tầng có "khác"), tính năng chính,
+      đối tượng (phân khúc, nhóm tuổi, sở thích, động cơ, ngôn ngữ), USP, từ khoá, kèm độ tin cậy từng trường. Bạn
+      sửa và bấm xác nhận một lần trước khi chạy tiếp. Mặc định dùng luật (miễn phí); bật Claude thì đi qua ngân sách
+      API (model nhỏ trước, model lớn khi không chắc). Không suy ra chủng tộc hay thuộc tính nhạy cảm của người dùng.
+    inputs: [app đã nhập]
+    outputs: [hồ sơ đã xác nhận, dòng app của app]
+    prev: decide
+    next: perceive
+    cli: ms app profile
+    api: ["/api/apps/{app_id}/profile"]
+    web: null
+  - id: app.competitors
+    cycle_step: 5
+    title: Chọn đối thủ cho app
+    summary: >-
+      Gom ứng viên từ file Diandian, Meta Ad Library (tìm theo tên app và từ khoá, cần key) và các app giống trong kho
+      (độ giống mô tả + cùng dòng app). Xếp hạng theo điểm tổng, bạn tick chọn (sẵn top 5 trên web). Đối thủ đã chọn
+      được kéo quảng cáo ở bước ① và dùng cho mật độ cạnh tranh, vùng trống.
+    inputs: [hồ sơ app, quảng cáo đối thủ đã có, app khác trong kho]
+    outputs: [danh sách đối thủ có điểm + nguồn, lựa chọn của bạn]
+    prev: label
+    next: dynamics
+    cli: ms app competitors
+    api: ["/api/apps/{app_id}/competitors"]
+    web: null
+  - id: app.run
+    cycle_step: 1
+    title: Chạy cả quy trình cho app
+    summary: >-
+      Một nút chạy lần lượt 10 bước ① Thu thập → ⑩ Quyết định cho app, dùng lại kết quả các phần đã có. Bước nào thiếu
+      dữ liệu hay key thì bỏ qua và ghi lý do; chạy lại chỉ tính phần đã đổi; dừng giữa chừng thì chạy lại sẽ tiếp từ
+      bước dở. App chưa có số liệu riêng mượn kinh nghiệm của dòng app gần nhất. Trước bước tốn tiền máy kiểm trần
+      ngân sách; trước bước ghi file máy kiểm ổ trống. "Chạy lại từ đây" chỉ tính lại bước đó và các bước sau.
+    inputs: [hồ sơ đã xác nhận, đối thủ đã chọn]
+    outputs: [trạng thái 10 bước, concept, gợi ý ngân sách/geo, bảng quyết định]
+    prev: decide
+    next: perceive
+    cli: ms app run
+    api: ["/api/apps/{app_id}/run"]
+    web: null
+  - id: app.status
+    cycle_step: 1
+    title: Tiến độ quy trình của app
+    summary: >-
+      Trạng thái từng bước của lần chạy gần nhất: xong, dùng lại, bỏ qua (kèm lý do), lỗi, bị chặn vì bước trước lỗi.
+    inputs: [lần chạy gần nhất]
+    outputs: [bảng 10 bước]
+    prev: decide
+    next: perceive
+    cli: ms app status
+    api: ["/api/apps/{app_id}/run"]
+    web: null
+  - id: app.pack
+    cycle_step: 10
+    title: Gói kết quả cho app
+    summary: >-
+      Một thư mục data/packs/<app>-<ngày>/ gồm report.md (hồ sơ, đối thủ chính, vùng thắng/vùng trống, 5–10 concept có
+      brief + storyboard + ảnh nháp + điểm dự báo + lý do, gợi ý ngân sách/geo/giai đoạn, bảng quyết định, rủi ro) và
+      CSV, ảnh, bản đồ. Mọi số có khoảng bất định và ghi rõ là tương quan hay đã qua thí nghiệm. Không sinh video
+      bằng API; chỉ gợi ý, không sửa campaign.
+    inputs: [kết quả lần chạy]
+    outputs: [report.md, concepts.csv, competitors.csv, geos.csv, budget.csv, board.csv, profile.json, images/, map.png]
+    prev: budget
+    next: ingest
+    cli: ms app pack
+    api: ["/api/apps/{app_id}/pack", "/api/apps/{app_id}/pack/file/{name:path}"]
+    web: null
+  - id: app.wizard
+    cycle_step: 1
+    title: App mới (từng bước)
+    summary: >-
+      Trang đưa một app đi trọn chu trình: ① dán link → ② xác nhận hồ sơ → ③ chọn đối thủ → ④ chạy 10 bước (sơ đồ chu
+      trình, bước đang chạy sáng lên, chạy lại một bước không phải chạy lại tất cả) → ⑤ xem và tải gói kết quả.
+    inputs: [link store hoặc tên + mô tả + ảnh]
+    outputs: [gói kết quả cho app]
+    prev: decide
+    next: perceive
+    cli: [ms app add, ms app run, ms app pack]
+    api: ["/api/apps"]
+    web: apps

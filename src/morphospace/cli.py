@@ -18,6 +18,7 @@ from morphospace.ecology.cli import ecology_app
 from morphospace.generate.cli import generate_app
 from morphospace.ingest.cli import ingest_app
 from morphospace.ingest.competitor.cli import competitor_app
+from morphospace.intake.cli import app_cmd
 from morphospace.label.cli import label_app
 from morphospace.models import registry
 from morphospace.perceive.cli import perceive_app
@@ -43,6 +44,7 @@ app.add_typer(causal_app, name="causal")
 app.add_typer(exp_app, name="exp")
 app.add_typer(generate_app, name="generate")
 app.add_typer(bandit_app, name="bandit")
+app.add_typer(app_cmd, name="app")
 
 
 @app.command()
