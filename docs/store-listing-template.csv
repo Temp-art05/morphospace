@@ -1,0 +1,9 @@
+date,store,app,experiment,variant,locale,file,visitors,installs
+2026-01-05,play,com.example.demo,exp-hero-2026-01,control,en-US,control_hero.png,1250,61
+2026-01-05,play,com.example.demo,exp-hero-2026-01,variant_a,en-US,a_caption_benefit.png,1238,74
+2026-01-05,play,com.example.demo,exp-hero-2026-01,variant_b,en-US,b_device_frame.png,1244,58
+2026-01-06,play,com.example.demo,exp-hero-2026-01,control,en-US,control_hero.png,1190,57
+2026-01-06,play,com.example.demo,exp-hero-2026-01,variant_a,en-US,a_caption_benefit.png,1205,70
+2026-01-06,play,com.example.demo,exp-hero-2026-01,variant_b,en-US,b_device_frame.png,1199,55
+2026-01-12,ios,123456789,ppo-screens-01,original,vi-VN,ios_original.png,820,33
+2026-01-12,ios,123456789,ppo-screens-01,treatment_1,vi-VN,ios_t1_social_proof.png,805,41
