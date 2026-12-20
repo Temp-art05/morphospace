@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from morphospace.perceive.backends._common import EngineBase, l2norm, resample, torch_device
+from morphospace.perceive.backends._common import EngineBase, feature_tensor, l2norm, resample, torch_device
 
 SR = 48000
 MAX_S = 30.0
@@ -40,7 +40,7 @@ class ClapEncoder(EngineBase):
             inputs = self._proc(audios=[a], sampling_rate=SR, return_tensors="pt")
         inputs = inputs.to(self._device)
         with self._torch.inference_mode():
-            feats = self._model.get_audio_features(**inputs)
+            feats = feature_tensor(self._model.get_audio_features(**inputs))
         v = feats.float().cpu().numpy().reshape(-1).astype(np.float32)
         if v.shape[0] != self.dim:
             raise RuntimeError(f"clap: dim {v.shape[0]} khác {self.dim}")

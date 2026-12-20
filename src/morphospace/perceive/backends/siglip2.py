@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from morphospace.perceive.backends._common import l2norm
+from morphospace.perceive.backends._common import feature_tensor, l2norm
 from morphospace.perceive.backends._torch_image import TorchImageEncoder
 
 
@@ -16,7 +16,7 @@ class Siglip2Encoder(TorchImageEncoder):
 
     def _features(self, imgs: list) -> Any:
         inputs = self._proc(images=imgs, return_tensors="pt").to(self._device)
-        return self._model.get_image_features(**inputs)
+        return feature_tensor(self._model.get_image_features(**inputs))
 
     space = "semantic"
 
@@ -29,5 +29,5 @@ class Siglip2Encoder(TorchImageEncoder):
         inputs = self._proc(text=list(texts), padding="max_length", max_length=64, truncation=True,
                             return_tensors="pt").to(self._device)  # fmt: skip
         with self._torch.inference_mode():
-            feats = self._model.get_text_features(**inputs)
+            feats = feature_tensor(self._model.get_text_features(**inputs))
         return l2norm(feats.float().cpu().numpy().astype(np.float32))
