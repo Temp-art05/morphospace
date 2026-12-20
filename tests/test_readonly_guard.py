@@ -29,6 +29,8 @@ ALLOWED_CALLS = {
     # `Table.delete` xoá vector trong LanceDB LOCAL (thay segment cũ), không phải HTTP
     ("store/vectors.py", "replace"),
     ("causal/editors/qwen_api.py", "_generate"),  # API sửa ảnh (DashScope), không phải nền tảng quảng cáo
+    # route FastAPI `@app.post` ghi sổ quyết định vào DuckDB LOCAL (P12), không phải lời gọi HTTP ra ngoài
+    ("api/decide.py", "decide_record"),
 }
 FORBIDDEN_STRINGS = (":mutate", "/update/", "/create/", "/delete/", "status=PAUSED", "/status/update")
 

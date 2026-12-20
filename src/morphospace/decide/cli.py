@@ -367,3 +367,216 @@ def exp_list() -> None:
         typer.echo(
             f"{r['id']:18} {r['type']:16} {str(r.get('app_id')):16} {r['status']:9} {r.get('created_at')}"
         )
+
+
+# ---- P12: cảnh báo, bảng quyết định tuần, sổ quyết định (chỉ gợi ý, D-8) ---------------------------------
+
+HINT_P12 = "Chỉ gợi ý (D-8): người tự thao tác trên nền tảng; sổ quyết định chỉ ghi vào kho local."
+
+
+def _week(v: str | None, con):
+    from morphospace.decide import board as B
+
+    try:
+        return B.parse_week(v) if v else B.default_week(con)
+    except ValueError as e:
+        _fail(str(e))
+
+
+@ua_app.command("daily")
+def daily_cmd(
+    until: str = typer.Option(None, help="Ngày xét YYYY-MM-DD (mặc định: ngày mới nhất có số)."),
+    app: str = typer.Option(None, help="Chỉ in cảnh báo của app này."),
+    as_json: bool = typer.Option(False, "--json", help="In JSON."),
+) -> None:
+    """Cảnh báo hằng ngày theo luật (CPI tăng vọt, CTR tụt, eCPM/AdMob giảm, tracking về 0…) + cách xử lý."""
+    from morphospace.decide import alerts as AL
+
+    c, con = _open()
+    day = _day(until) or AL.latest_day(con)
+    if day is None:
+        typer.echo("chưa có số: chạy `ms ingest snapshot` trước")
+        return
+    rep = AL.raise_alerts(con, day, c.alerts)
+    new = {a.key for a in rep.new + rep.reopened}
+    items = [r for r in AL.list_alerts(con, app=app) if r["kind"] in AL.STATE or r["day"] == day]
+    if as_json:
+        _dump({"summary": rep.summary(), "items": [{**r, "is_new": r["alert_key"] in new} for r in items]})
+        return
+    s = rep.summary()
+    typer.echo(f"Ngày {day}: {s['new']} mới, {s['repeated']} lặp lại, {s['reopened']} mở lại, "
+               f"{s['resolved']} đã đóng · đang mở {len(items)}")  # fmt: skip
+    for r in items:
+        tag = "MỚI" if r["alert_key"] in new else f"lặp ×{r['seen_count']}"
+        typer.echo(f"[{r['severity']:8}] {r['kind']:16} {tag:9} {r['message']}")
+        typer.echo(f"           Xử lý: {r['playbook']}")
+    if not items:
+        typer.echo("không có cảnh báo nào đang mở")
+    typer.echo(HINT_P12)
+
+
+def _print_board(items: list[dict]) -> None:
+    from morphospace.decide.report import LABEL, _impact
+
+    cur = object()
+    for i in items:
+        if i["app_id"] != cur:
+            cur = i["app_id"]
+            typer.echo(f"\n== {cur or '(chung)'} ==")
+        typer.echo(f"{i['rank']:2}. [{i['kind']}] {i['action']}  · tin cậy {i['confidence']:.0%} · "
+                   f"{LABEL[i['evidence']]} · {i['status']}")  # fmt: skip
+        typer.echo(f"    {i['id']}  lý do: {i['rationale']}  · tác động: {_impact(i['expected_impact'])}")
+
+
+@ua_app.command("board")
+def board_cmd(
+    week: str = typer.Option(None, help="Tuần YYYY-MM-DD (quy về thứ Hai) hoặc YYYY-Www (mặc định: tuần "
+                                        "mới nhất)."),
+    app: str = typer.Option(None, help="Chỉ app này."),
+    as_json: bool = typer.Option(False, "--json", help="In JSON."),
+) -> None:
+    """Bảng việc nên làm trong tuần (creative, ngân sách, geo, giai đoạn, thí nghiệm).
+
+    Ghi/cập nhật bảng gợi ý trong kho local; không xuất tệp .md (xuất báo cáo: `ms ua weekly`).
+    """
+    from morphospace.decide import board as B
+
+    c, con = _open()
+    wk = _week(week, con)
+    items = B.build_board(con, c, wk)
+    if app:
+        items = [i for i in items if i["app_id"] == app]
+    if as_json:
+        _dump({"week": str(wk), "week_label": B.week_label(wk), "items": items})
+        return
+    typer.echo(f"Tuần {B.week_label(wk)} ({wk}): {len(items)} gợi ý")
+    if not items:
+        typer.echo("chưa có gợi ý: chạy `ms predict`, `ms dynamics`, `ms generate`, `ms ua allocate`, "
+                   "`ms ua geos`…")
+    _print_board(items)
+    typer.echo("\nGhi quyết định: ms ua decide <id> --accept|--reject|--modify --action \"…\"")
+    typer.echo(HINT_P12)
+
+
+@ua_app.command("weekly")
+def weekly_cmd(
+    week: str = typer.Option(None, help="Tuần YYYY-MM-DD hoặc YYYY-Www (mặc định: tuần mới nhất có số)."),
+    app: str = typer.Option(
+        None, help="Chỉ lọc bảng gợi ý theo app này; cảnh báo, follow-up và tỉ lệ đúng vẫn gồm mọi app."
+    ),
+    out: str = typer.Option(None, help="Đường dẫn tệp .md (mặc định data/reports/weekly-<YYYY-Www>.md)."),
+    as_json: bool = typer.Option(False, "--json", help="In JSON."),
+) -> None:
+    """Gom gợi ý tuần vào bảng quyết định và xuất báo cáo Markdown."""
+    from collections import Counter
+    from pathlib import Path
+
+    from morphospace.decide import board as B
+    from morphospace.decide import report as RP
+
+    c, con = _open()
+    wk = _week(week, con)
+    items = B.build_board(con, c, wk)
+    if app:
+        items = [i for i in items if i["app_id"] == app]
+    path = RP.write_weekly(con, c, wk, Path(out) if out else None, items=items)
+    counts = dict(sorted(Counter(i["kind"] for i in items).items()))
+    if as_json:
+        _dump({"week": str(wk), "path": str(path), "counts": counts, "n": len(items)})
+        return
+    typer.echo(f"Đã ghi {path}")
+    summary = ", ".join(f"{k} {n}" for k, n in counts.items()) or "chưa có gợi ý"
+    typer.echo(f"Tuần {B.week_label(wk)}: {len(items)} gợi ý — {summary}")
+    typer.echo(HINT_P12)
+
+
+@ua_app.command("decide")
+def decide_cmd(
+    rec_id: str = typer.Argument(..., help="id gợi ý (cột id trong `ms ua board`)."),
+    accept: bool = typer.Option(False, "--accept", help="Chấp nhận gợi ý."),
+    reject: bool = typer.Option(False, "--reject", help="Bỏ gợi ý."),
+    modify: bool = typer.Option(False, "--modify", help="Làm theo nhưng có sửa."),
+    action: str = typer.Option(None, help="Việc đã làm thật trên nền tảng (tự tay)."),
+    note: str = typer.Option(None, help="Ghi chú."),
+    date_: str = typer.Option(None, "--date", help="Ngày thực hiện YYYY-MM-DD (mặc định hôm nay)."),
+    actor: str = typer.Option(None, help="Người quyết định."),
+    replace_: bool = typer.Option(False, "--replace", help="Gợi ý đã có quyết định: thay quyết định cũ."),
+) -> None:
+    """Ghi quyết định vào sổ (chỉ kho local); chấp nhận/sửa thì hẹn follow-up 3/7/14 ngày."""
+    from morphospace.decide import journal as J
+
+    flags = [v for v, on in (("accept", accept), ("reject", reject), ("modify", modify)) if on]
+    if len(flags) != 1:
+        _fail("chọn đúng một trong --accept / --reject / --modify")
+    c, con = _open()
+    try:
+        did = J.record(con, rec_id, flags[0], action, note=note, taken_at=_day(date_), actor=actor,
+                       followup_days=c.board.followup_days, replace=replace_)  # fmt: skip
+    except KeyError as e:
+        _fail(str(e.args[0]))
+    except ValueError as e:
+        _fail(str(e))
+    fu = "" if flags[0] == "reject" else f"; follow-up sau {', '.join(map(str, c.board.followup_days))} ngày"
+    typer.echo(f"Đã ghi {did} ({flags[0]}) cho {rec_id}{fu}")
+    typer.echo(HINT_P12)
+
+
+@ua_app.command("followup")
+def followup_cmd(
+    until: str = typer.Option(None, help="Đánh giá các mốc đến hạn tới ngày này YYYY-MM-DD (mặc định "
+                                         "hôm nay)."),
+    as_json: bool = typer.Option(False, "--json", help="In JSON."),
+) -> None:
+    """Đo kết quả quyết định đến hạn so với đối chứng (khoảng tin cậy) rồi cập nhật hiệu chỉnh độ tin cậy."""
+    from morphospace.decide import journal as J
+
+    c, con = _open()
+    res = J.run_followups(con, c.board, until=_day(until))
+    cal = J.calibrate_update(con, c.board)
+    if as_json:
+        _dump({"items": res, "calibration": cal})
+        return
+    if not res:
+        typer.echo("không có mốc follow-up nào đến hạn và đủ số")
+    for r in res:
+        if r["status"] != "done":
+            typer.echo(f"{r['decision_id']} · {r['horizon_days']} ngày: {r['status']}")
+            continue
+        eff = "-" if r["effect"] is None else f"{r['effect']:+.1%} ({r['lo']:+.1%} … {r['hi']:+.1%})"
+        how = J.METHOD_LABEL.get(r["method"], r["method"])
+        typer.echo(f"{r['decision_id']} · {r['horizon_days']} ngày: {r['verdict']} · {r['metric']} {eff} "
+                   f"· {how}"
+                   + (f" · {r['note']}" if r["note"] else ""))  # fmt: skip
+    typer.echo(f"Hiệu chỉnh độ tin cậy: {len(cal)} nhóm (kind × nhãn). "
+               "Kiểm tra hợp lý, không thay A/B (D-5).")
+
+
+@ua_app.command("journal")
+def journal_cmd(
+    status: str = typer.Option(None, help="Lọc theo quyết định: accept | reject | modify."),
+    as_json: bool = typer.Option(False, "--json", help="In JSON."),
+) -> None:
+    """Sổ quyết định: gợi ý đã nhận/bỏ/sửa, kết quả follow-up và tỉ lệ gợi ý đúng theo loại."""
+    from morphospace.decide import journal as J
+
+    _c, con = _open()
+    items, st = J.list_journal(con, status), J.stats(con)
+    if as_json:
+        _dump({"items": items, "stats": st})
+        return
+    if not items:
+        typer.echo("chưa có quyết định: ghi bằng `ms ua decide <id> --accept --action \"…\"`")
+        return
+    for d in items:
+        typer.echo(f"{d['id']} {d['taken_at']} {d['verdict_user']:6} [{d['kind']}] {d['rec_action']}")
+        if d["action"]:
+            typer.echo(f"    đã làm: {d['action']}")
+        for f in d["followups"]:
+            eff = "" if f["effect"] is None else f" {f['effect']:+.1%} ({f['lo']:+.1%} … {f['hi']:+.1%})"
+            typer.echo(f"    {f['horizon_days']:2} ngày (hạn {f['due']}): {f['status']} "
+                       f"{f['verdict'] or ''}{eff}")
+    typer.echo("\nTỉ lệ theo loại:")
+    for r in st["by_kind"]:
+        hit = "-" if r["hit_rate"] is None else f"{r['hit_rate']:.0%}"
+        typer.echo(f"  {r['kind']:16} quyết định {r['n_decisions']:3} · nhận {r['accept_rate']:.0%} · "
+                   f"đúng {hit} ({r['better']}/{r['evaluated']})")  # fmt: skip

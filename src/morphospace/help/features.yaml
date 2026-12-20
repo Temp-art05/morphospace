@@ -843,3 +843,61 @@ features:
     cli: [ms ua experiment design, ms ua experiment read, ms ua experiment list]
     api: ["/api/ua/experiments", "/api/ua/experiments/{exp_id}"]
     web: null
+  # ---- ⑩ Quyết định & học lại (P12) ----
+  - id: ua.daily
+    cycle_step: 10
+    title: Cảnh báo hằng ngày
+    summary: >-
+      Mỗi sáng máy soát số hôm qua theo luật: CPI tăng vọt, CTR tụt (creative mệt), learning limited, eCPM hoặc show
+      rate giảm, doanh thu AdMob gần như mất, tracking về 0, sắp chạm trần ngân sách, creative sắp nhàm. Mỗi cảnh báo
+      kèm cách xử lý gợi ý; chạy lại không báo trùng. Ngưỡng chỉnh ở [alerts].
+    inputs: [số theo campaign × geo × ngày, doanh thu AdMob, cấu hình campaign, đường cong nhàm (P6)]
+    outputs: [danh sách cảnh báo theo mức + cách xử lý]
+    prev: budget
+    next: ingest
+    cli: ms ua daily
+    api: ["/api/decide/alerts"]
+    web: alerts
+  - id: ua.board
+    cycle_step: 10
+    title: Bảng việc nên làm trong tuần
+    summary: >-
+      Gom mọi gợi ý về một chỗ: creative nên tăng / thay / đưa vào test, đổi ngân sách, geo nên thử, campaign nên dừng
+      hoặc chuyển giai đoạn, cặp nên test A/B. Mỗi mục có lý do, độ tin cậy, tác động kỳ vọng và nhãn "tương quan" hay
+      "đã qua thí nghiệm"; tối đa 10 mục mỗi app. `ms ua weekly` xuất thêm báo cáo Markdown.
+    inputs: [dự báo (P4), đường cong nhàm + vùng nóng (P6), gợi ý cặp (P7), candidate + bandit (P8), phân bổ + geo (P11)]
+    outputs: [bảng gợi ý theo app, data/reports/weekly-<tuần>.md]
+    prev: budget
+    next: ingest
+    cli: [ms ua weekly, ms ua board]
+    api: ["/api/decide/board"]
+    web: decide
+  - id: ua.decide
+    cycle_step: 10
+    title: Ghi quyết định
+    summary: >-
+      Ghi lại bạn chấp nhận, bỏ hay sửa một gợi ý và đã làm gì trên nền tảng (làm tay, máy không đụng vào tài khoản).
+      Chấp nhận hoặc sửa thì máy hẹn đo kết quả sau 3, 7 và 14 ngày. Mỗi gợi ý chỉ một quyết định; muốn đổi thì
+      ghi lại với --replace.
+    inputs: [id gợi ý, hành động đã làm]
+    outputs: [một dòng trong sổ quyết định + lịch follow-up]
+    prev: budget
+    next: ingest
+    cli: ms ua decide
+    api: ["/api/decide/decisions"]
+    web: null
+  - id: ua.journal
+    cycle_step: 10
+    title: Sổ quyết định và độ chính xác gợi ý
+    summary: >-
+      Tới hạn, máy so kết quả của đối tượng đã đổi với nhóm đối chứng cùng app (khoảng tin cậy, không chỉ so trước/sau;
+      mẫu nhỏ thì ghi "chưa kết luận"). Gợi ý đổi ngân sách thì so install/ngày thực tế với dự báo của đường cong.
+      Gợi ý "thử geo mới" chưa có số trước nên thường không đo được. Từ đó tính tỉ lệ gợi ý đúng theo loại và
+      hiệu chỉnh độ tin cậy cho lần sau.
+    inputs: [sổ quyết định, số sau quyết định]
+    outputs: [kết quả từng mốc + khoảng tin cậy, tỉ lệ đúng/nhận theo loại]
+    prev: budget
+    next: ingest
+    cli: [ms ua journal, ms ua followup]
+    api: ["/api/decide/journal"]
+    web: journal

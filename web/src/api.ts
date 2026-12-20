@@ -644,3 +644,216 @@ export function fetchGenerateCandidates(status: string | null, signal?: AbortSig
 export function fetchBandit(signal?: AbortSignal): Promise<BanditState> {
   return getJson<BanditState>("/api/bandit", signal);
 }
+
+// ---- Quyết định & học lại (P12) ----
+
+export type AlertSeverity = "low" | "medium" | "high" | "critical";
+
+export interface Alert {
+  alert_key: string;
+  kind: string;
+  subject: string | null;
+  app_id: string | null;
+  network: string | null;
+  geo: string | null;
+  day: string | null;
+  severity: AlertSeverity;
+  value: number | null;
+  baseline: number | null;
+  threshold: number | null;
+  n: number | null;
+  message: string;
+  playbook: string | null;
+  status: string;
+  first_seen: string | null;
+  last_seen: string | null;
+  seen_count: number | null;
+}
+
+export interface AlertsResponse {
+  items: Alert[];
+  counts: Partial<Record<AlertSeverity, number>>;
+  hint: string | null;
+}
+
+export type RecGroup = "creative" | "budget" | "geo" | "stage" | "experiment";
+export type RecStatus = "open" | "accepted" | "rejected" | "modified" | "expired";
+export type Evidence = "correlational" | "experimental";
+
+export interface ExpectedImpact {
+  metric: string | null;
+  delta: number | null;
+  lo?: number | null;
+  hi?: number | null;
+  unit: string | null;
+  note?: string | null;
+}
+
+export interface Rec {
+  id: string;
+  week: string | null;
+  app_id: string | null;
+  kind: string;
+  group: RecGroup;
+  target: string | null;
+  action: string;
+  rationale: string | null;
+  confidence: number | null;
+  confidence_raw: number | null;
+  expected_impact: ExpectedImpact | null;
+  priority: number | null;
+  rank: number | null;
+  evidence: Evidence;
+  evidence_note: string | null;
+  metric: string | null;
+  scope: Record<string, unknown> | null;
+  status: RecStatus;
+}
+
+export interface BoardResponse {
+  week: string | null;
+  week_label: string | null;
+  items: Rec[];
+  hint: string | null;
+}
+
+export type Verdict = "accept" | "reject" | "modify";
+
+export interface Followup {
+  horizon_days: number;
+  due: string | null;
+  status: "pending" | "done" | "no_data";
+  metric: string | null;
+  before: number | null;
+  after: number | null;
+  control_before: number | null;
+  control_after: number | null;
+  effect: number | null; // tương đối, -0.25 = −25 %
+  lo: number | null;
+  hi: number | null;
+  n_before: number | null;
+  n_after: number | null;
+  method: "did" | "pre_post" | null;
+  verdict: "better" | "worse" | "inconclusive" | null;
+  note: string | null;
+}
+
+export interface Decision {
+  id: string | number;
+  recommendation_id: string | null;
+  verdict_user: Verdict;
+  action: string | null;
+  note: string | null;
+  taken_at: string | null;
+  kind: string | null;
+  target: string | null;
+  rec_action: string | null;
+  app_id: string | null;
+  evidence: Evidence | null;
+  metric: string | null;
+  confidence: number | null;
+  followups: Followup[];
+}
+
+export interface KindStat {
+  kind: string;
+  n_decisions: number | null;
+  accepted: number | null;
+  rejected: number | null;
+  modified: number | null;
+  evaluated: number | null;
+  better: number | null;
+  hit_rate: number | null;
+  accept_rate: number | null;
+}
+
+export interface CalibrationRow {
+  kind: string;
+  evidence: string | null;
+  n: number | null;
+  hit_rate: number | null;
+  brier: number | null;
+}
+
+export interface JournalResponse {
+  items: Decision[];
+  stats: {
+    by_kind: KindStat[];
+    total: Omit<KindStat, "kind">;
+    calibration: CalibrationRow[];
+  };
+  hint: string | null;
+}
+
+export interface DecisionInput {
+  recommendation_id: string;
+  verdict: Verdict;
+  action: string;
+  note?: string;
+  taken_at?: string; // YYYY-MM-DD
+}
+
+export interface DecisionResult {
+  decision_id: string | number;
+  recommendation_id: string;
+  verdict: Verdict;
+  followups: number[];
+}
+
+function withQuery(path: string, params: Record<string, string | null | undefined>): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v != null && v !== "") qs.set(k, v);
+  const s = qs.toString();
+  return s ? `${path}?${s}` : path;
+}
+
+async function postJson<T>(url: string, body: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Không kết nối được tới server. Kiểm tra `ms serve` còn chạy không.", null);
+  }
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    let hint: string | null = null;
+    try {
+      const b = (await res.json()) as { detail?: unknown; hint?: unknown };
+      if (b.detail != null) detail = asText(b.detail);
+      if (b.hint != null) hint = asText(b.hint);
+    } catch {
+      /* thân không phải JSON */
+    }
+    throw new ApiError(res.status, detail, hint);
+  }
+  return (await res.json()) as T;
+}
+
+export function fetchDecideAlerts(
+  status: string | null = "open",
+  app: string | null = null,
+  signal?: AbortSignal,
+): Promise<AlertsResponse> {
+  return getJson<AlertsResponse>(withQuery("/api/decide/alerts", { status, app }), signal);
+}
+
+export function fetchDecideBoard(
+  week: string | null = null,
+  app: string | null = null,
+  signal?: AbortSignal,
+): Promise<BoardResponse> {
+  return getJson<BoardResponse>(withQuery("/api/decide/board", { week, app }), signal);
+}
+
+export function fetchDecideJournal(signal?: AbortSignal): Promise<JournalResponse> {
+  return getJson<JournalResponse>("/api/decide/journal", signal);
+}
+
+/** Ghi quyết định của người (chỉ ghi vào kho local, không gọi nền tảng — D-8). */
+export function postDecision(input: DecisionInput): Promise<DecisionResult> {
+  return postJson<DecisionResult>("/api/decide/decisions", input);
+}

@@ -595,6 +595,13 @@ def create_app(cfg, *, text_encoder=None) -> FastAPI:
 
     ua_api.register(app, db, cfg)
 
+    # ---- bảng quyết định tuần, sổ quyết định, cảnh báo (P12): GET chỉ đọc; POST chỉ ghi sổ LOCAL
+    # --------------
+
+    from morphospace.api import decide as decide_api
+
+    decide_api.register(app, db, cfg)
+
     # ---- media ----------------------------------------------------------------------------------------
 
     def original(cid: str) -> Path:
