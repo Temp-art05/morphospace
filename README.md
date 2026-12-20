@@ -494,6 +494,60 @@ uv run ms ua journal [--status accept|reject|modify] [--json]
 - API: `GET /api/decide/alerts|board|journal`; `POST /api/decide/decisions` (ghi sổ local, không đụng nền tảng — D-8).
   Web: tab Quyết định / Cảnh báo / Sổ quyết định (`#/decide`, `#/alerts`, `#/journal`).
 
+## Nhập app → quy trình một nút
+
+Đưa **một app**, máy tự đọc app, dựng hồ sơ, tìm đối thủ, chạy cả chu trình ① → ⑩ rồi xuất gói kết quả.
+
+```bash
+uv run ms app add <link|id> [--platform ios|android] [--country us] [--owned] [--diandian FILE] \
+    [--name "Tên"] [--description "…"|@mo_ta.txt] [--screenshots DIR] [--icon FILE] [--json]
+uv run ms app list [--json]
+uv run ms app profile <app> [--backend fake|claude] [--set field=value …] [--confirm] [--rebuild] [--json]
+uv run ms app competitors <app> [--no-adlib] [--select KEY …] [--select-top N] [--clear] [--json]
+uv run ms app run <app> [--from ingest|perceive|space|label|competitor|dynamics|causal|generate|budget|decide] [--yes] [--json]
+uv run ms app status <app> [--json]
+uv run ms app pack <app> [--run ID] [--out DIR] [--json]   # data/packs/<app>-<YYYYMMDD>/
+```
+
+- **Nguồn hợp lệ** (không đọc HTML trang store): App Store = iTunes Lookup API (công khai, miễn phí; id app iOS là
+  chuỗi số store như `app_alias` P10, bundle id lưu riêng). **Google Play không có API công khai** cho app người khác
+  ⇒ `ms app add com.x.y` tạo app khung + gợi ý: dán mô tả/ảnh (`--description/--screenshots`) hoặc đưa file xuất
+  Diandian (`--diandian`, R-12). App **của mình** (`--owned`): Google Play Developer API (R-16:
+  `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE` = đường dẫn JSON service account; đọc listing phải tạo *edit nháp*, không bao giờ
+  commit — đây là POST đọc duy nhất được thêm vào allowlist D-8) và App Store Connect API (R-17:
+  `APP_STORE_CONNECT_KEY_ID`, `APP_STORE_CONNECT_ISSUER_ID`, `APP_STORE_CONNECT_KEY_FILE` = tệp `.p8`; chỉ GET). Hai
+  nguồn này cần `uv sync --extra store` (pyjwt). App chưa lên store: `--name` + `--description` (+ ảnh) ⇒ id
+  `manual-<tên>`. Ảnh store (icon + ≤ `max_screenshots` ảnh) vào kho media, **không** vào bảng creative.
+- **Hồ sơ app** (`[intake] profile_backend`): `fake` (luật từ khoá, 0 USD, mặc định) hoặc `claude` (extra `cloud`,
+  `ANTHROPIC_API_KEY`; `profile_model` = claude-haiku-5-5 trước, độ tin cậy dòng app < `escalate_below` ⇒ gọi lại
+  `profile_model_escalate` = claude-sonnet-5-5; mỗi lượt ~`profile_usd` = 0,03 USD (model lớn ×3) ghi qua `budget`
+  trước khi gọi). Trường: `genre_path` (theo taxonomy `config/taxonomy.yaml` nếu có, không thì bản đóng gói; mỗi tầng
+  có `other`), `features`, `audience` (chỉ phân khúc, nhóm tuổi, sở thích, động cơ, ngôn ngữ — không suy ra chủng
+  tộc/giới tính/tôn giáo/sức khoẻ… của người dùng), `usp`, `keywords`, `tone`, `monetization_hint` + độ tin cậy 0–1.
+  `--set` sửa trường (danh sách ngăn bằng dấu phẩy; `audience.age_band=18-34`) và xác nhận luôn. Xác nhận ghi
+  `app.genre_path` để P4/P6/P11 dùng.
+- **Đối thủ**: điểm = Σ trọng số `[intake.weights]` (`diandian` 0,4 · `adlib` 0,2 · `similar` 0,4) × phần chuẩn hoá
+  0–1: số quảng cáo trong file Diandian, số quảng cáo Meta Ad Library tìm theo tên app/từ khoá (R-9, thiếu token ⇒ bỏ
+  qua có lý do), độ giống TF-IDF tên + mô tả + từ khoá + cùng nhánh `genre_path` với app khác trong kho. Top
+  `candidates_top`; xếp lại giữ lựa chọn cũ.
+- **Chạy** (`ms app run`): 10 bước gọi lại P1–P13 — ① kéo số liệu (app của mình có key) + Ad Library cho đối thủ đã
+  chọn, ② nhận thức creative của app + đối thủ, ③ đưa lên bản đồ, ④ nhãn + mô hình dự báo, ⑤ tuổi thọ quảng cáo đối
+  thủ, ⑥ hệ gen + cold-start + mô hình sinh thái, ⑦ chỉ đọc gợi ý/kết quả thí nghiệm có sẵn (D-5), ⑧ vùng trống →
+  brief → ảnh nháp (không sinh video, D-2; cold-start ưu tiên cụm hệ gen ưa + vùng đối thủ thưa), ⑨ xếp hạng geo +
+  phân bổ (có số liệu) hoặc lịch test ≈ `test_budget_cpi_multiple` × CPI geo top (cold-start), ⑩ bảng quyết định lọc
+  theo app (chỉ gợi ý, D-8). Thiếu dữ liệu/key/extra ⇒ `skipped` + lý do; lỗi khác ⇒ `failed`, bước phụ thuộc
+  `blocked`, thoát 1. Cache theo hash (hồ sơ đã xác nhận, đối thủ đã chọn, đầu ra bước trước, mốc số liệu, cấu hình):
+  chạy lại ⇒ `cached`; dừng giữa chừng ⇒ chạy lại tiếp từ bước dở; `--from` tính lại từ bước đó. Trước bước ghi media
+  kiểm ổ (`min_free_gb`), trước bước tốn tiền kiểm trần tháng. Khoá `data/runs/<app>.lock` chặn hai run cùng app;
+  tiến độ ở `data/runs/<run>.json`. Hồ sơ chưa xác nhận ⇒ thoát 2 (trừ `--yes`).
+- **Gói** (`ms app pack`): `report.md` (hồ sơ, đối thủ chính, bản đồ + vùng trống, 5–10 concept: brief, storyboard,
+  ảnh nháp hoặc "chỉ brief", điểm + khoảng 95 %, lý do; ngân sách/geo/giai đoạn; bảng quyết định; rủi ro; cách đọc
+  số), `profile.json`, `competitors.csv`, `concepts.csv`, `geos.csv`, `budget.csv`, `board.csv`, `images/`, `map.png`.
+  Mọi số có khoảng hoặc "—, chưa đủ dữ liệu" và nhãn **[tương quan]** / **[đã thí nghiệm]**. Cùng ngày ⇒ ghi đè.
+- API: `GET|POST /api/apps`, `GET /api/apps/{id}`, `GET|POST /api/apps/{id}/profile|competitors|run|pack`,
+  `GET /api/apps/{id}/pack/file/{name}`. POST chỉ ghi kho local; run chạy ở tiến trình con (đang chạy ⇒ 409). Web:
+  tab **App mới** (`#/apps`): dán link → xác nhận hồ sơ → chọn đối thủ → 10 bước (chạy lại từ một bước) → gói.
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,

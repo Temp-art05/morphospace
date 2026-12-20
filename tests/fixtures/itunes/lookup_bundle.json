@@ -1,0 +1,37 @@
+{
+  "resultCount": 1,
+  "results": [
+    {
+      "kind": "software",
+      "trackId": 1987654321,
+      "trackName": "Cleaner Pro: Free Space",
+      "bundleId": "com.example.cleaner",
+      "artistName": "Example Studio",
+      "sellerName": "Example Studio LLC",
+      "description": "Clean junk files, free up storage and speed up your phone. Remove duplicate photos and large videos.",
+      "genres": [
+        "Utilities",
+        "Productivity"
+      ],
+      "primaryGenreName": "Utilities",
+      "genreIds": [
+        "6002",
+        "6007"
+      ],
+      "averageUserRating": 4.6,
+      "userRatingCount": 12873,
+      "languageCodesISO2A": [
+        "EN",
+        "VI"
+      ],
+      "contentAdvisoryRating": "4+",
+      "price": 0.0,
+      "trackViewUrl": "https://apps.apple.com/us/app/cleaner-pro/id1987654321?uo=4",
+      "artworkUrl512": "https://is1-ssl.mzstatic.com/image/thumb/fake/c_icon.png",
+      "screenshotUrls": [
+        "https://is1-ssl.mzstatic.com/image/thumb/fake/c1.png"
+      ],
+      "ipadScreenshotUrls": []
+    }
+  ]
+}

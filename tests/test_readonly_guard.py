@@ -31,6 +31,19 @@ ALLOWED_CALLS = {
     ("causal/editors/qwen_api.py", "_generate"),  # API sửa ảnh (DashScope), không phải nền tảng quảng cáo
     # route FastAPI `@app.post` ghi sổ quyết định vào DuckDB LOCAL (P12), không phải lời gọi HTTP ra ngoài
     ("api/decide.py", "decide_record"),
+    # P14 nhập app: OAuth service account (chỉ đọc) + tạo edit NHÁP Play Developer để đọc listing app của mình
+    # (không bao giờ commit); ảnh store vào MediaStore LOCAL
+    ("intake/store.py", "play_token"),
+    ("intake/store.py", "_create_edit"),
+    ("intake/store.py", "_store_file"),
+    # route FastAPI `@app.post` P14 chỉ ghi kho LOCAL (app, app_media, app_profile, competitor_set, tệp
+    # gói) hoặc
+    # mở tiến trình con `ms app run` trên máy — không phải lời gọi HTTP ra nền tảng quảng cáo
+    ("api/apps.py", "apps_add"),
+    ("api/apps.py", "apps_profile_post"),
+    ("api/apps.py", "apps_competitors_post"),
+    ("api/apps.py", "apps_run"),
+    ("api/apps.py", "apps_pack_post"),
 }
 FORBIDDEN_STRINGS = (":mutate", "/update/", "/create/", "/delete/", "status=PAUSED", "/status/update")
 
@@ -97,8 +110,29 @@ def test_get_passes_and_guard_not_retried():
 
 def test_allowlist_has_no_write_endpoints():
     for pat in READ_ONLY_POST:
-        for bad in (":mutate", "/update", "/create", "/campaigns"):
+        for bad in (":mutate", "/update", "/create", "/campaigns", ":commit", ":validate"):
             assert bad not in pat.pattern
+
+
+@pytest.mark.parametrize(
+    "method,url",
+    [
+        ("POST", "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.x/edits/e1:commit"),
+        ("DELETE", "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.x/edits/e1"),
+        ("PUT", "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.x/edits/e1/listings/en"),
+        ("PATCH", "https://api.appstoreconnect.apple.com/v1/apps/1"),
+    ],
+)
+def test_store_apis_only_draft_edit_allowed(method, url):
+    api = _client(lambda r: httpx.Response(200, json={}))
+    with pytest.raises(WriteForbidden):
+        api.request(method, url)
+    ok = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.x/edits"
+    assert api.post_json(ok) == {}
+
+
+def test_no_commit_call_in_source():
+    assert not [p.name for p in SRC.rglob("*.py") if ":commit" in p.read_text()]
 
 
 # ---- quét mã ----------------------------------------------------------------------------------------

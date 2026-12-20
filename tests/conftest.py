@@ -27,6 +27,9 @@ SECRET_PREFIXES = (
     "ADMOB_",
     "GOOGLE_CLOUD_",
     "FIREBASE_",
+    "GOOGLE_PLAY_",
+    "APP_STORE_CONNECT_",
+    "ANTHROPIC_",
 )
 _LOCAL = {"127.0.0.1", "::1", "localhost", "0.0.0.0"}
 

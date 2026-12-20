@@ -1,0 +1,5 @@
+{"data": [{"type": "appStoreVersionLocalizations", "id": "loc-1",
+  "attributes": {"locale": "en-US", "description": "Sort the colored water into tubes. Brain teaser puzzle, relaxing levels.",
+                 "keywords": "sort,water,puzzle,color", "promotionalText": "New levels every week"}},
+ {"type": "appStoreVersionLocalizations", "id": "loc-2",
+  "attributes": {"locale": "ja", "description": "水を並べ替えるパズル", "keywords": "パズル"}}]}

@@ -1,0 +1,9 @@
+{
+  "kind": "androidpublisher#listingsListResponse",
+  "listings": [
+    {"language": "en-US", "title": "Block Puzzle Jam", "shortDescription": "Fit blocks, clear lines.",
+     "fullDescription": "Drag and drop blocks to fill rows and columns. Relaxing block puzzle, no wifi needed, combo bonuses."},
+    {"language": "vi-VN", "title": "Xếp Khối Jam", "shortDescription": "Xếp khối, xoá hàng.",
+     "fullDescription": "Kéo thả khối để lấp đầy hàng và cột."}
+  ]
+}

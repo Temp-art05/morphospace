@@ -48,6 +48,10 @@ READ_ONLY_POST: tuple[re.Pattern[str], ...] = (
     # TikTok Commercial Content API (ad library đối thủ, P5): token client-credentials + truy vấn ad (chỉ đọc)
     re.compile(r"^https://open\.tiktokapis\.com/v2/oauth/token/$"),
     re.compile(r"^https://open\.tiktokapis\.com/v2/research/adlib/ad/query/$"),
+    # Google Play Developer API (app CỦA MÌNH, P14): đọc listing bắt buộc tạo edit nháp (`edits.insert`).
+    # Edit không bao giờ được commit (lệnh commit là POST khác, bị chặn), tự hết hạn; Play Console không
+    # phải nền tảng quảng cáo.
+    re.compile(r"^https://androidpublisher\.googleapis\.com/androidpublisher/v3/applications/[^/]+/edits$"),
 )
 
 

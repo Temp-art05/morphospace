@@ -108,7 +108,7 @@ def _rows(cur) -> list[dict]:
     return [dict(zip(cols, r, strict=True)) for r in cur.fetchall()]
 
 
-def create_app(cfg, *, text_encoder=None) -> FastAPI:
+def create_app(cfg, *, text_encoder=None, store_transport=None, run_spawner=None) -> FastAPI:
     app = FastAPI(title="Morphospace", docs_url=None, redoc_url=None, openapi_url=None)
     state: dict = {"index": {}, "encoder": text_encoder, "encoder_loaded": False}
     lock = threading.Lock()
@@ -601,6 +601,12 @@ def create_app(cfg, *, text_encoder=None) -> FastAPI:
     from morphospace.api import decide as decide_api
 
     decide_api.register(app, db, cfg)
+
+    # ---- nhập app → quy trình một nút (P14): GET chỉ đọc; POST chỉ ghi kho LOCAL; run ở tiến trình con -----
+
+    from morphospace.api import apps as apps_api
+
+    apps_api.register(app, db, cfg, store_transport=store_transport, spawner=run_spawner)
 
     # ---- media ----------------------------------------------------------------------------------------
 

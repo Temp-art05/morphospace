@@ -484,6 +484,52 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (kind, evidence)
     );
     """,
+    # 14: nhập app → quy trình một nút (P14): listing store của app, ảnh store, hồ sơ app, tập đối thủ,
+    # tiến độ pipeline theo bước, gói kết quả
+    """
+    ALTER TABLE app ADD COLUMN bundle_id VARCHAR;
+    ALTER TABLE app ADD COLUMN store_url VARCHAR;
+    ALTER TABLE app ADD COLUMN developer VARCHAR;
+    ALTER TABLE app ADD COLUMN description VARCHAR;
+    ALTER TABLE app ADD COLUMN store_genres JSON;
+    ALTER TABLE app ADD COLUMN rating DOUBLE;
+    ALTER TABLE app ADD COLUMN rating_count BIGINT;
+    ALTER TABLE app ADD COLUMN languages JSON;
+    ALTER TABLE app ADD COLUMN countries JSON;
+    ALTER TABLE app ADD COLUMN intake_source VARCHAR;
+    ALTER TABLE app ADD COLUMN owned BOOLEAN;
+    ALTER TABLE app ADD COLUMN intake_raw JSON;
+    ALTER TABLE app ADD COLUMN updated_at TIMESTAMP;
+    CREATE TABLE app_media (
+        app_id VARCHAR, kind VARCHAR, ord INTEGER, sha VARCHAR, src_url VARCHAR,
+        PRIMARY KEY (app_id, kind, ord)
+    );
+    CREATE TABLE app_profile (
+        app_id VARCHAR, version INTEGER, genre_path VARCHAR, fields JSON, confidence JSON,
+        backend VARCHAR, model VARCHAR, status VARCHAR, edited JSON, usd DOUBLE, input_hash VARCHAR,
+        created_at TIMESTAMP DEFAULT now(), confirmed_at TIMESTAMP,
+        PRIMARY KEY (app_id, version)
+    );
+    CREATE TABLE competitor_set (
+        app_id VARCHAR, cand_key VARCHAR, name VARCHAR, store_id VARCHAR, platform VARCHAR,
+        advertiser VARCHAR, sources VARCHAR[], score DOUBLE, score_parts JSON, n_ads INTEGER,
+        selected BOOLEAN,
+        updated_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (app_id, cand_key)
+    );
+    CREATE TABLE pipeline_run (
+        run_id VARCHAR, app_id VARCHAR, step VARCHAR, step_no INTEGER,
+        status VARCHAR CHECK (status IN ('pending', 'running', 'done', 'cached', 'skipped', 'failed',
+                                         'blocked')),
+        input_hash VARCHAR, started_at TIMESTAMP, finished_at TIMESTAMP, usd DOUBLE, output JSON,
+        reason VARCHAR,
+        PRIMARY KEY (run_id, step)
+    );
+    CREATE TABLE app_pack (
+        app_id VARCHAR, run_id VARCHAR, path VARCHAR, created_at TIMESTAMP DEFAULT now(),
+        PRIMARY KEY (app_id, run_id)
+    );
+    """,
 ]
 
 

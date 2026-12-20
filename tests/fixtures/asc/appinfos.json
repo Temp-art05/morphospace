@@ -1,0 +1,3 @@
+{"data": [{"type": "appInfos", "id": "info-1", "attributes": {"appStoreState": "READY_FOR_SALE"},
+  "relationships": {"primaryCategory": {"data": {"type": "appCategories", "id": "GAMES"}},
+                    "primarySubcategoryOne": {"data": {"type": "appCategories", "id": "GAMES_PUZZLE"}}}}]}
