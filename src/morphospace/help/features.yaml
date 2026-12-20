@@ -136,6 +136,7 @@ features:
     prev: budget
     next: ingest
     cli: ms ua status
+    api: ["/api/ua/status"]
     web: null
   # ---- ② Nhận thức (P2) ----
   - id: perceive.run
@@ -773,3 +774,72 @@ features:
     cli: null
     api: ["/api/generate/voids", "/api/generate/candidates", "/api/bandit"]
     web: map
+  # ---- ⑨ Ngân sách & geo (P11) ----
+  - id: ua.curves
+    cycle_step: 9
+    title: Đường cong đáp ứng spend
+    summary: >-
+      Với từng campaign và từng geo, ước lượng thêm 1 đô thì được thêm bao nhiêu install (hoặc doanh thu): điểm bão
+      hoà K, độ cong α, độ trễ, kèm khoảng bất định và vùng spend đã từng chạy (ngoài vùng đó máy không đoán).
+      Campaign ít ngày dữ liệu mượn hình dạng của app/dòng game.
+    inputs: [số theo campaign × geo × ngày (ms ingest snapshot), tỉ giá]
+    outputs: [đường cong + khoảng, CPI biên tại spend hiện tại, vùng spend hợp lệ]
+    prev: generate
+    next: decide
+    cli: ms ua curves
+    api: ["/api/ua/curves"]
+    web: null
+  - id: ua.allocate
+    cycle_step: 9
+    title: Gợi ý chia ngân sách
+    summary: >-
+      Cho tổng budget/ngày, gợi ý thêm tiền vào campaign còn rẻ ở biên và bớt ở campaign đã bão hoà, mỗi lần đổi tối
+      đa ±20 % và cách nhau ít nhất 3 ngày; campaign đang learning/test giữ nguyên. Kèm installs kỳ vọng và khoảng.
+      Chỉ là gợi ý, người tự đổi trên nền tảng.
+    inputs: [đường cong (ms ua curves), budget/giai đoạn hiện tại, log đổi budget]
+    outputs: [bảng budget gợi ý từng campaign + lý do + tổng kỳ vọng]
+    prev: generate
+    next: decide
+    cli: ms ua allocate
+    api: ["/api/ua/allocation"]
+    web: null
+  - id: ua.plan
+    cycle_step: 9
+    title: Lịch test → learning → scale
+    summary: >-
+      Lịch theo tuần cho một campaign: test với budget ≈ 8 × CPI mục tiêu, learning đủ ~50 kết quả/7 ngày, scale +20 %
+      mỗi 3 ngày tới khi đường cong báo bão hoà; kèm ngưỡng dừng (tiêu 3 × CPI mà 0 install, hết test mà CPI ≥ 2 ×
+      mục tiêu).
+    inputs: [giai đoạn, CPI mục tiêu/quan sát, đường cong]
+    outputs: [lịch budget theo tuần + ngưỡng dừng]
+    prev: generate
+    next: decide
+    cli: ms ua plan
+    api: ["/api/ua/plan/{campaign}"]
+    web: null
+  - id: ua.geos
+    cycle_step: 9
+    title: Geo mới đáng thử
+    summary: >-
+      Xếp hạng quốc gia app chưa chạy theo CPI, eCPM, ROAS D7 dự báo kèm khoảng; geo không có số thì mượn từ vùng,
+      dòng game hoặc mức chung (ghi rõ nguồn). Số quảng cáo đối thủ ở geo là tín hiệu phụ.
+    inputs: [số UA mọi app, doanh thu AdMob theo geo, quảng cáo đối thủ]
+    outputs: [bảng geo + dự báo + nguồn mượn]
+    prev: generate
+    next: decide
+    cli: ms ua geos
+    api: ["/api/ua/geos"]
+    web: null
+  - id: ua.experiment
+    cycle_step: 9
+    title: Thí nghiệm cấu hình UA
+    summary: >-
+      Thiết kế thí nghiệm để biết chắc một thay đổi có hiệu quả: tắt/bật ở vài geo (geo holdout) với geo đối chứng được
+      chọn tự động, hoặc chia budget / A-B cấu hình; tính số ngày cần. Sau kỳ test, đọc hiệu ứng kèm khoảng tin cậy.
+    inputs: [số theo app × geo × ngày]
+    outputs: [geo đối chứng + trọng số, power, số ngày; hiệu ứng + khoảng]
+    prev: generate
+    next: decide
+    cli: [ms ua experiment design, ms ua experiment read, ms ua experiment list]
+    api: ["/api/ua/experiments", "/api/ua/experiments/{exp_id}"]
+    web: null
