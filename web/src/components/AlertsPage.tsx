@@ -9,25 +9,12 @@ const SEV_LABEL: Record<AlertSeverity, string> = {
   medium: "Vừa",
   low: "Thấp",
 };
-const SEV_COLOR: Record<AlertSeverity, string> = {
-  critical: "var(--danger)",
-  high: "#d97706",
-  medium: "var(--accent)",
-  low: "var(--muted)",
-};
-
 function AlertItem({ a }: { a: Alert }) {
   const where = [a.app_id, a.network, a.geo].filter(Boolean).join(" · ");
   return (
-    <li
-      style={{
-        padding: "8px 10px",
-        borderLeft: `3px solid ${SEV_COLOR[a.severity] ?? "var(--muted)"}`,
-        borderBottom: "1px solid var(--border)",
-      }}
-    >
-      <div>{a.message}</div>
-      <div className="muted small" style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+    <li className={`alert-item sev-${a.severity}`}>
+      <div className="alert-msg">{a.message}</div>
+      <div className="alert-meta muted small">
         {a.subject && <span>{a.subject}</span>}
         {where && <span>{where}</span>}
         {a.day && <span>Ngày {a.day}</span>}
@@ -76,18 +63,17 @@ export default function AlertsPage() {
         <h2>Cảnh báo</h2>
         <InfoButton id="ua.daily" label="Cảnh báo hằng ngày" />
         {data && data.items.length > 0 && (
-          <span style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <span className="sev-chips">
             {SEVERITIES.map((s) => {
               const n = data.counts[s] ?? data.items.filter((a) => a.severity === s).length;
               return (
                 <button
                   key={s}
                   type="button"
-                  className={`chip small${only === s ? " active" : ""}`}
+                  className={`chip small sev-${s}${only === s ? " active" : ""}`}
                   onClick={() => setOnly(only === s ? null : s)}
                   aria-pressed={only === s}
                   disabled={n === 0}
-                  style={{ borderColor: SEV_COLOR[s] }}
                 >
                   {SEV_LABEL[s]}: {n}
                 </button>
@@ -114,10 +100,10 @@ export default function AlertsPage() {
       ) : (
         grouped.map((g) => (
           <div key={g.sev} className="dyn-block">
-            <h3 style={{ color: SEV_COLOR[g.sev] }}>
+            <h3 className={`sev-title sev-${g.sev}`}>
               {SEV_LABEL[g.sev]} ({g.items.length})
             </h3>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            <ul className="card-list">
               {g.items.map((a) => (
                 <AlertItem key={a.alert_key} a={a} />
               ))}
