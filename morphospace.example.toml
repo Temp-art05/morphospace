@@ -216,3 +216,35 @@ draws = 20000              # số mẫu Monte Carlo cho P(tốt nhất)
 seed = 42
 min_share = 0.05           # sàn tỉ trọng ngân sách mỗi arm đang test
 max_arms = 8               # tối đa số arm test cùng lúc
+
+[ua]                       # ngân sách & geo (ms ua curves|allocate|plan|geos|experiment); bước ±% / 3 ngày lấy từ [decide]
+curve_window_days = 90     # cửa sổ ngày khớp đường cong
+min_days = 21              # ít hơn ⇒ mượn hình dạng nút cha (pooled)
+bootstrap = 200            # số lần bootstrap khối 7 ngày cho khoảng bất định
+seed = 42
+extrapolate_pct = 20       # vùng spend hợp lệ = [min, max × 1,2] spend/ngày đã quan sát
+pool_sigma = 0.5           # độ rộng prior quanh nút cha (log-tham số)
+ci = 0.9                   # mức khoảng bất định
+learning_step_pct = 0      # campaign learning: đổi budget tối đa bao nhiêu % (0 = giữ nguyên)
+alloc_step_usd = 1.0       # bước chia tham lam (USD/ngày)
+min_marginal_roas = 1.0    # objective revenue: thôi thêm tiền khi ROAS biên < 1
+test_days = 7
+test_daily_cpi_multiple = 8   # test: budget/ngày ≈ 8 × CPI mục tiêu
+stop_spend_cpi_multiple = 3   # tiêu ≥ 3 × CPI mục tiêu mà 0 install ⇒ dừng
+stop_cpi_ratio = 2            # hết test mà CPI ≥ 2 × mục tiêu ⇒ dừng
+scale_weeks = 4
+exp_alpha = 0.05
+exp_power = 0.8
+exp_pre_days = 28          # kỳ trước để chọn geo đối chứng
+exp_max_days = 42
+exp_n_controls = 5
+geo_competitor_weight = 0.1
+
+[ua.floor]                 # campaign_ext_id → budget/ngày tối thiểu (tiền tệ tài khoản)
+# "123456" = 50
+
+[ua.ceiling]               # campaign_ext_id → budget/ngày tối đa
+# "123456" = 500
+
+[ua.max_marginal_cpi]      # app → trần CPI biên USD (mặc định 1,5 × [decide.target_cpi])
+# "com.example.game" = 2.5

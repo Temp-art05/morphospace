@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import os
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 CONFIG_FILE = "morphospace.toml"
@@ -415,6 +415,71 @@ def _bandit(raw: dict) -> Bandit:
     return b
 
 
+@dataclass(frozen=True)
+class Ua:
+    """Ngân sách & geo (P11); đọc `[ua]`, ghi đè số bằng `MS_UA_<TÊN>`. Bước ±% và khoảng cách ngày đổi budget
+    dùng `Decide.budget_step_pct` / `Decide.budget_min_gap_days` (một nguồn, D-9)."""
+
+    curve_window_days: int = 90  # cửa sổ ngày khớp đường cong đáp ứng
+    min_days: int = 21  # ít hơn ⇒ đường cong mượn hình dạng của nút cha (pooled)
+    bootstrap: int = 200  # số lần bootstrap khối 7 ngày cho khoảng bất định
+    seed: int = 42
+    extrapolate_pct: float = 20  # vùng spend hợp lệ = [min, max × (1 + pct/100)] spend/ngày đã quan sát
+    pool_sigma: float = 0.5  # độ rộng prior (log-tham số) quanh nút cha
+    ci: float = 0.9  # mức khoảng bất định
+    learning_step_pct: float = 0  # campaign đang learning: đổi budget tối đa bao nhiêu %
+    alloc_step_usd: float = 1.0  # bước chia tham lam (USD/ngày)
+    floor: dict[str, float] = field(default_factory=dict)  # campaign_ext_id → budget/ngày tối thiểu
+    ceiling: dict[str, float] = field(default_factory=dict)  # campaign_ext_id → budget/ngày tối đa
+    min_marginal_roas: float = 1.0  # objective revenue: thôi thêm tiền khi ROAS biên < ngưỡng
+    max_marginal_cpi: dict[str, float] = field(default_factory=dict)  # app → USD (mặc định 1.5 × target_cpi)
+    test_days: int = 7
+    test_daily_cpi_multiple: float = 8  # budget/ngày giai đoạn test ≈ 8 × CPI mục tiêu
+    stop_spend_cpi_multiple: float = 3  # spend ≥ 3 × CPI mục tiêu mà 0 install ⇒ dừng
+    stop_cpi_ratio: float = 2  # hết test mà CPI ≥ 2 × mục tiêu ⇒ dừng (UAtlas pauseCpiFactor)
+    scale_weeks: int = 4
+    exp_alpha: float = 0.05
+    exp_power: float = 0.8
+    exp_pre_days: int = 28  # kỳ trước để chọn geo đối chứng
+    exp_max_days: int = 42
+    exp_n_controls: int = 5
+    geo_competitor_weight: float = 0.1  # trọng số log1p(số quảng cáo đối thủ) trong điểm geo
+
+
+def _ua(raw: dict) -> Ua:
+    scalars = {k: v for k, v in raw.items() if not isinstance(v, dict)}
+    u = _section(Ua, scalars, "ua")
+    maps = {}
+    for k in ("floor", "ceiling", "max_marginal_cpi"):
+        v = raw.get(k, {})
+        if not isinstance(v, dict):
+            raise ConfigError(f"[ua.{k}] phải là bảng khoá → số")
+        try:
+            maps[k] = {str(a): float(x) for a, x in v.items()}
+        except (TypeError, ValueError) as e:
+            raise ConfigError(f"[ua.{k}] giá trị phải là số: {v!r}") from e
+        if any(x < 0 for x in maps[k].values()):
+            raise ConfigError(f"[ua.{k}] giá trị phải ≥ 0")
+    u = replace(u, **maps)
+    for k in ("ci", "exp_alpha", "exp_power"):
+        if not 0 < getattr(u, k) < 1:
+            raise ConfigError(f"[ua] {k} phải trong (0, 1), nhận {getattr(u, k)}")
+    for k in ("bootstrap", "curve_window_days", "test_days", "scale_weeks", "exp_pre_days", "exp_max_days",
+              "exp_n_controls"):  # fmt: skip
+        if getattr(u, k) < 1:
+            raise ConfigError(f"[ua] {k} phải ≥ 1, nhận {getattr(u, k)}")
+    if u.min_days < 7:
+        raise ConfigError(f"[ua] min_days phải ≥ 7, nhận {u.min_days}")
+    if u.alloc_step_usd <= 0 or u.pool_sigma <= 0:
+        raise ConfigError("[ua] alloc_step_usd và pool_sigma phải > 0, nhận "
+                          f"{u.alloc_step_usd}, {u.pool_sigma}")
+    for k in ("extrapolate_pct", "learning_step_pct", "min_marginal_roas", "test_daily_cpi_multiple",
+              "stop_spend_cpi_multiple", "stop_cpi_ratio", "geo_competitor_weight"):  # fmt: skip
+        if getattr(u, k) < 0:
+            raise ConfigError(f"[ua] {k} phải ≥ 0, nhận {getattr(u, k)}")
+    return u
+
+
 EU_COUNTRIES: tuple[str, ...] = (
     "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
     "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
@@ -599,6 +664,7 @@ class Config:
     causal: Causal = field(default_factory=Causal)
     generate: Generate = field(default_factory=Generate)
     bandit: Bandit = field(default_factory=Bandit)
+    ua: Ua = field(default_factory=Ua)
 
     @property
     def db_path(self) -> Path:
@@ -669,4 +735,5 @@ def load(root: Path | None = None) -> Config:
         causal=_causal(raw.get("causal", {})),
         generate=_generate(raw.get("generate", {})),
         bandit=_bandit(raw.get("bandit", {})),
+        ua=_ua(raw.get("ua", {})),
     )

@@ -415,6 +415,35 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (model_run_id, arm_id)
     );
     """,
+    # 12: ngân sách và geo (P11): đường cong đáp ứng, gợi ý phân bổ, dự báo geo mới, cột thiết kế thí nghiệm
+    """
+    CREATE TABLE response_curve (
+        model_run_id VARCHAR, network VARCHAR, campaign_ext_id VARCHAR, geo VARCHAR,
+        metric VARCHAR CHECK (metric IN ('install', 'revenue')), app_id VARCHAR,
+        n_days INTEGER, top DOUBLE, k DOUBLE, alpha DOUBLE, decay DOUBLE,
+        top_lo DOUBLE, top_hi DOUBLE, k_lo DOUBLE, k_hi DOUBLE, alpha_lo DOUBLE, alpha_hi DOUBLE,
+        decay_lo DOUBLE, decay_hi DOUBLE,
+        spend_min DOUBLE, spend_max DOUBLE, spend_now DOUBLE, y_now DOUBLE, marginal_now DOUBLE,
+        draws JSON, pooled_from VARCHAR, status VARCHAR, note VARCHAR,
+        PRIMARY KEY (model_run_id, network, campaign_ext_id, geo, metric)
+    );
+    CREATE TABLE budget_suggestion (
+        model_run_id VARCHAR, curve_run_id VARCHAR, network VARCHAR, campaign_ext_id VARCHAR, app_id VARCHAR,
+        objective VARCHAR, currency VARCHAR, budget_now DOUBLE, budget_suggested DOUBLE, change_pct DOUBLE,
+        spend_now_usd DOUBLE, spend_suggested_usd DOUBLE, y_now DOUBLE, y_mean DOUBLE, y_lo DOUBLE,
+        y_hi DOUBLE, marginal_cost DOUBLE, binding VARCHAR, reason VARCHAR, rank INTEGER,
+        PRIMARY KEY (model_run_id, network, campaign_ext_id)
+    );
+    CREATE TABLE geo_forecast (
+        model_run_id VARCHAR, app_id VARCHAR, geo VARCHAR, region VARCHAR, running BOOLEAN,
+        cpi_mean DOUBLE, cpi_lo DOUBLE, cpi_hi DOUBLE, ecpm_mean DOUBLE, ecpm_lo DOUBLE, ecpm_hi DOUBLE,
+        roas_mean DOUBLE, roas_lo DOUBLE, roas_hi DOUBLE, n_obs INTEGER, source VARCHAR,
+        competitor_ads INTEGER, score DOUBLE, rank INTEGER,
+        PRIMARY KEY (model_run_id, app_id, geo)
+    );
+    ALTER TABLE experiment ADD COLUMN app_id VARCHAR;
+    ALTER TABLE experiment ADD COLUMN design JSON;
+    """,
 ]
 
 
