@@ -281,3 +281,22 @@ reports_dir = "reports"    # tương đối data_dir
 
 [board.kind_weight]        # kind → hệ số ưu tiên (mặc định 1)
 # budget = 1.5
+
+[intake]                   # nhập app → quy trình một nút (ms app add|profile|competitors|run|pack)
+countries = ["us"]         # country cho iTunes Lookup (thử lần lượt)
+max_screenshots = 6
+profile_backend = "fake"   # fake (luật, 0 USD) | claude (extra cloud, ANTHROPIC_API_KEY, qua budget)
+profile_model = "claude-haiku-5-5"
+profile_model_escalate = "claude-sonnet-5-5"
+escalate_below = 0.5       # tin cậy dòng app dưới ngưỡng ⇒ gọi lại model lớn
+profile_usd = 0.03         # ước tính USD/lượt (model lớn × 3)
+taxonomy = "config/taxonomy.yaml"  # không có ⇒ cây đóng gói trong package
+candidates_top = 20
+test_budget_usd = 500      # ngân sách đưa vào gợi ý phân bổ khi app đã có số liệu
+n_concepts = 8             # 5–10 concept trong gói
+packs_dir = "packs"        # tương đối data_dir
+
+[intake.weights]           # trọng số điểm đối thủ
+diandian = 0.4
+adlib = 0.2
+similar = 0.4

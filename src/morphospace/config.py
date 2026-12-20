@@ -583,6 +583,62 @@ def _board(raw: dict) -> Board:
     return b
 
 
+INTAKE_PROFILE_BACKENDS = ("fake", "claude")
+INTAKE_SOURCES = ("diandian", "adlib", "similar")
+
+
+@dataclass(frozen=True)
+class Intake:
+    """Nhập app → quy trình một nút (P14); đọc `[intake]` (+ `[intake.weights]`), ghi đè số/chuỗi bằng
+    `MS_INTAKE_<TÊN>`."""
+
+    countries: tuple[str, ...] = ("us",)  # country cho iTunes Lookup (mã store 2 chữ thường)
+    max_screenshots: int = 6
+    profile_backend: str = "fake"  # fake | claude (extra cloud, ANTHROPIC_API_KEY)
+    profile_model: str = "claude-haiku-5-5"
+    profile_model_escalate: str = "claude-sonnet-5-5"
+    escalate_below: float = 0.5  # độ tin cậy genre_path dưới ngưỡng ⇒ gọi lại model lớn
+    profile_usd: float = 0.03  # ước tính USD/lượt cho budget
+    taxonomy: str = "config/taxonomy.yaml"  # tương đối root; không có ⇒ bản đóng gói
+    candidates_top: int = 20
+    weights: dict[str, float] = field(
+        default_factory=lambda: {"diandian": 0.4, "adlib": 0.2, "similar": 0.4}
+    )
+    test_budget_usd: float = 500.0  # ngân sách test cho gợi ý phân bổ (cold-start)
+    n_concepts: int = 8  # 5–10 concept trong gói
+    packs_dir: str = "packs"  # tương đối data_dir
+
+
+def _intake(raw: dict) -> Intake:
+    scalars, rest = _split(raw)
+    i = _section(Intake, {k: v for k, v in scalars.items() if k != "countries"}, "intake")
+    countries = os.environ.get("MS_INTAKE_COUNTRIES") or raw.get("countries")  # env ghi đè toml
+    if countries is not None:
+        if isinstance(countries, str):
+            countries = [x for x in countries.split(",") if x.strip()]
+        i = replace(i, countries=tuple(str(x).strip().lower() for x in countries))
+    try:
+        w = {**Intake().weights, **{str(k): float(v) for k, v in rest.get("weights", {}).items()}}
+    except (TypeError, ValueError) as e:
+        raise ConfigError(f"[intake.weights] phải là số: {e}") from e
+    if set(w) - set(INTAKE_SOURCES) or any(v < 0 for v in w.values()) or not sum(w.values()):
+        raise ConfigError(f"[intake.weights] chỉ nhận {', '.join(INTAKE_SOURCES)}, số ≥ 0, tổng > 0: {w}")
+    i = replace(i, weights=w)
+    _choices(i, "intake", {"profile_backend": INTAKE_PROFILE_BACKENDS})
+    if not 5 <= i.n_concepts <= 10:
+        raise ConfigError(f"[intake] n_concepts phải trong 5–10, nhận {i.n_concepts}")
+    if not 0 <= i.escalate_below <= 1:
+        raise ConfigError(f"[intake] escalate_below phải trong [0, 1], nhận {i.escalate_below}")
+    if i.max_screenshots < 1 or i.candidates_top < 1:
+        raise ConfigError("[intake] max_screenshots, candidates_top phải ≥ 1")
+    if i.profile_usd < 0 or i.test_budget_usd <= 0:
+        raise ConfigError("[intake] profile_usd ≥ 0, test_budget_usd > 0")
+    bad = [c for c in i.countries if len(c) != 2 or not c.isalpha()]
+    if not i.countries or bad:
+        raise ConfigError(f"[intake] countries phải là mã quốc gia 2 chữ, sai: {bad or 'rỗng'}")
+    return i
+
+
 EU_COUNTRIES: tuple[str, ...] = (
     "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT",
     "LU", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE",
@@ -770,6 +826,7 @@ class Config:
     ua: Ua = field(default_factory=Ua)
     alerts: Alerts = field(default_factory=Alerts)
     board: Board = field(default_factory=Board)
+    intake: Intake = field(default_factory=Intake)
 
     @property
     def db_path(self) -> Path:
@@ -779,6 +836,15 @@ class Config:
     def reports_dir(self) -> Path:
         p = Path(self.board.reports_dir)
         return p if p.is_absolute() else self.data_dir / p
+
+    @property
+    def packs_dir(self) -> Path:
+        p = Path(self.intake.packs_dir)
+        return p if p.is_absolute() else self.data_dir / p
+
+    @property
+    def runs_dir(self) -> Path:
+        return self.data_dir / "runs"
 
     @property
     def vectors_dir(self) -> Path:
@@ -848,4 +914,5 @@ def load(root: Path | None = None) -> Config:
         ua=_ua(raw.get("ua", {})),
         alerts=_alerts(raw.get("alerts", {})),
         board=_board(raw.get("board", {})),
+        intake=_intake(raw.get("intake", {})),
     )

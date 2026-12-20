@@ -56,6 +56,10 @@ edit = [
     "torch>=2.6",
     "transformers>=4.50",
 ]
+# Nhập app (P14): JWT cho App Store Connect (ES256) / Play Developer service account (RS256), import lười
+store = [
+    "pyjwt[crypto]>=2.9",
+]
 
 [project.scripts]
 ms = "morphospace.cli:app"
