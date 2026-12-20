@@ -102,6 +102,20 @@ def torch_device(torch: Any) -> str:
         return "cpu"
 
 
+def feature_tensor(out: Any) -> Any:
+    """Kết quả `get_*_features` → tensor đặc trưng.
+
+    transformers < 5 trả thẳng tensor; transformers 5 trả `BaseModelOutputWithPooling`
+    (vector chiếu nằm ở `pooler_output`).
+    """
+    if hasattr(out, "float"):
+        return out
+    pooled = getattr(out, "pooler_output", None)
+    if pooled is None:
+        raise TypeError(f"không lấy được vector đặc trưng từ {type(out).__name__}")
+    return pooled
+
+
 def l2norm(x: np.ndarray) -> np.ndarray:
     x = np.asarray(x, dtype=np.float32)
     if x.ndim == 1:

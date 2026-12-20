@@ -422,3 +422,18 @@ def test_offline_never_downloads_weights(cfg, monkeypatch):
     with pytest.raises(base.BackendUnavailable, match="ms models pull siglip2"):
         enc.load()
     assert log == []
+
+
+def test_feature_tensor_handles_transformers_4_and_5():
+    """transformers 4 trả tensor, 5 trả BaseModelOutputWithPooling (vector ở pooler_output)."""
+    from morphospace.perceive.backends._common import feature_tensor
+
+    class T:  # giả tensor: có .float()
+        def float(self):
+            return self
+
+    t = T()
+    assert feature_tensor(t) is t
+    assert feature_tensor(types.SimpleNamespace(pooler_output=t, last_hidden_state=None)) is t
+    with pytest.raises(TypeError):
+        feature_tensor(types.SimpleNamespace(last_hidden_state=None))
