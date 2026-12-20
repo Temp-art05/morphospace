@@ -827,6 +827,8 @@ class Config:
     alerts: Alerts = field(default_factory=Alerts)
     board: Board = field(default_factory=Board)
     intake: Intake = field(default_factory=Intake)
+    domain: str = "ua_app"  # P9: lĩnh vực của kho này (chọn bằng tham số `load(domain=…)`, không env)
+    domains: dict[str, dict] = field(default_factory=dict)  # `[domains.<tên>]` thô; domain tự đọc
 
     @property
     def db_path(self) -> Path:
@@ -868,7 +870,13 @@ def load_dotenv(root: Path) -> None:
         os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
-def load(root: Path | None = None) -> Config:
+def load(root: Path | None = None, domain: str | None = None) -> Config:
+    """Đọc cấu hình. `domain` None/`ua_app` ⇒ kho gốc như cũ; domain khác ⇒ `data_dir/domains/<tên>`
+    (kho tách theo domain, D9-1; `models_cache` vẫn dùng chung). Domain lạ ⇒ `DomainError`."""
+    if domain is not None and domain != "ua_app":
+        from morphospace import domains as _domains
+
+        _domains.get(domain)
     root = Path(root or os.environ.get("MS_ROOT") or Path.cwd()).resolve()
     load_dotenv(root)
     raw: dict = {}
@@ -882,6 +890,8 @@ def load(root: Path | None = None) -> Config:
     models_cache = Path(
         os.environ.get("MS_MODELS_CACHE") or store.get("models_cache") or data_dir / "models_cache"
     )
+    if domain is not None and domain != "ua_app":
+        data_dir = data_dir / "domains" / domain
     min_free = float(os.environ.get("MS_MIN_FREE_GB") or store.get("min_free_gb", 15.0))
     budget = Budget(
         monthly_usd=float(os.environ.get("MS_BUDGET_USD") or raw.get("budget", {}).get("monthly_usd", 50.0))
@@ -915,4 +925,6 @@ def load(root: Path | None = None) -> Config:
         alerts=_alerts(raw.get("alerts", {})),
         board=_board(raw.get("board", {})),
         intake=_intake(raw.get("intake", {})),
+        domain=domain or "ua_app",
+        domains={k: v for k, v in raw.get("domains", {}).items() if isinstance(v, dict)},
     )

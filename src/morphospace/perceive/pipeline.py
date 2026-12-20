@@ -406,6 +406,9 @@ def build_stages(mode: str, p: Perceive, cfg: Config | None = None) -> list:
 
     if mode not in ("fake", "local", "api"):
         raise ValueError(f"backend phải là fake|local|api, nhận {mode!r}")
+    from morphospace import domains
+
+    schema = domains.current(cfg).tags if cfg is not None else None  # schema tag của domain đang chạy
     builtin = [
         HookStage(p.hook_seconds),
         ColorStage(p),
@@ -423,7 +426,7 @@ def build_stages(mode: str, p: Perceive, cfg: Config | None = None) -> list:
                 for name, (key, dim) in fakes.EMBED_DIMS.items()
             ],
             AudioStage(fakes.FakeAudioEncoder(), p),
-            TaggerStage(fakes.FakeTagClient(), p),
+            TaggerStage(fakes.FakeTagClient(), p, schema=schema),
             *builtin,
         ]
     from morphospace.perceive.backends import real_engines
@@ -438,7 +441,7 @@ def build_stages(mode: str, p: Perceive, cfg: Config | None = None) -> list:
         EmbedStage("embed_visual", eng["embed_visual"], p),
         EmbedStage("embed_multimodal", eng["embed_multimodal"], p),
         AudioStage(eng["audio"], p),
-        TaggerStage(eng["tagger"], p),
+        TaggerStage(eng["tagger"], p, schema=schema),
         *builtin,
     ]
 

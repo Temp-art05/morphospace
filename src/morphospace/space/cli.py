@@ -4,20 +4,18 @@ from __future__ import annotations
 
 import typer
 
-from morphospace import config as cfg_mod
-from morphospace.store import db, vectors
+from morphospace.domains.cli import domain_option, load_cfg, open_con
+from morphospace.store import vectors
 
 space_app = typer.Typer(
     help="Không gian: 9 trục diễn giải + embedding → bản đồ 2D cố định, cụm, mật độ.", no_args_is_help=True
 )
 
 
-def _open():
-    c = cfg_mod.load()
-    if not c.db_path.exists():
-        typer.echo("Chưa có kho: chạy `ms init` trước.", err=True)
-        raise typer.Exit(2)
-    return c, db.connect(c.db_path), vectors.connect(c.vectors_dir)
+def _open(domain: str | None = None):
+    c = load_cfg(domain)
+    con = open_con(c)
+    return c, con, vectors.connect(c.vectors_dir)
 
 
 @space_app.command("build")
@@ -27,6 +25,7 @@ def build(
     seed: int = typer.Option(None, help="Hạt giống: cùng seed ⇒ cùng bản đồ."),
     pca_dim: int = typer.Option(None, "--pca-dim", min=2, help="Số chiều embedding sau PCA (mặc định 50)."),
     min_cluster_size: int = typer.Option(None, "--min-cluster-size", min=2, help="Cụm nhỏ nhất (HDBSCAN)."),
+    domain: str = domain_option(),
 ) -> None:
     """Tính trục, dựng bản đồ mới (bản cũ giữ lại, bản mới thành hiện hành)."""
     from dataclasses import replace
@@ -34,7 +33,7 @@ def build(
     from morphospace.space import store
     from morphospace.space.projection import SpaceUnavailable
 
-    c, con, vdb = _open()
+    c, con, vdb = _open(domain)
     if space:
         c = replace(c, space=replace(c.space, embed_space=space))
     try:
@@ -53,11 +52,12 @@ def build(
 @space_app.command("add")
 def add(
     space_id: str = typer.Option(None, "--space-id", help="Không gian (mặc định: bản hiện hành)."),
+    domain: str = domain_option(),
 ) -> None:
     """Đặt creative mới lên bản đồ hiện có, không xê dịch điểm cũ."""
     from morphospace.space import store
 
-    c, con, vdb = _open()
+    c, con, vdb = _open(domain)
     try:
         r = store.add(c, con, vdb, space_id)
     except store.NoSpace as e:

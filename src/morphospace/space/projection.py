@@ -16,7 +16,8 @@ from typing import Protocol
 
 import numpy as np
 
-from morphospace.space.axes import AXES, AXES_VERSION
+from morphospace.domains.axes_engine import AxisSet
+from morphospace.space.axes import AXES_SET, AXES_VERSION
 
 
 class SpaceUnavailable(RuntimeError):
@@ -34,8 +35,9 @@ class SpaceData:
     n_other_version: int = 0  # có vector cùng model nhưng khác version đã ghim
 
 
-def load_axes(con, ids: list[str], version: str = AXES_VERSION) -> np.ndarray:
-    names = [a.name for a in AXES]
+def load_axes(con, ids: list[str], version: str = AXES_VERSION, names: list[str] | None = None) -> np.ndarray:
+    """Ma trận [n, số trục] theo thứ tự `names` (mặc định 9 trục ua_app); NULL ⇒ NaN."""
+    names = list(names) if names is not None else AXES_SET.names
     out = np.full((len(ids), len(names)), np.nan)
     if not ids:
         return out
@@ -59,7 +61,8 @@ def load_matrix(
     only: list[str] | None = None,
     model: str | None = None,
     model_version: str | None = None,
-    version: str = AXES_VERSION,
+    version: str | None = None,
+    axes: AxisSet | None = None,
 ) -> SpaceData:
     """Vector `emb_<space>` segment cấu hình (model có nhiều creative nhất, hoặc `model`) + trục đã tính.
 
@@ -68,6 +71,8 @@ def load_matrix(
     """
     from morphospace.store import vectors
 
+    axes = axes or AXES_SET
+    version = version or axes.version
     rows = vectors.get(vdb, space_cfg.embed_space, segment=space_cfg.segment)
     all_ids = [r[0] for r in con.execute("SELECT id FROM creative ORDER BY id").fetchall()]
     if model is None and rows:
@@ -93,7 +98,7 @@ def load_matrix(
     return SpaceData(
         ids,
         emb,
-        load_axes(con, ids, version),
+        load_axes(con, ids, version, axes.names),
         model_key[0],
         model_key[1],
         n_missing_vec=len(wanted) - len(ids) - n_other,
@@ -133,12 +138,8 @@ class Reducer:
         return self.pca.transform(_l2(emb)) * self.scale
 
 
-def axis_weight_vector(weights: dict[str, float]) -> np.ndarray:
-    unknown = sorted(set(weights) - {a.name for a in AXES})
-    if unknown:
-        known = ", ".join(a.name for a in AXES)
-        raise ValueError(f"[space.axis_weights] có trục lạ: {', '.join(unknown)} (trục hợp lệ: {known})")
-    return np.array([float(weights.get(a.name, 1.0)) for a in AXES])
+def axis_weight_vector(weights: dict[str, float], axes: AxisSet | None = None) -> np.ndarray:
+    return (axes or AXES_SET).weight_vector(weights)
 
 
 def combine(emb_z: np.ndarray, axes: np.ndarray, weights: np.ndarray, block_weight: float) -> np.ndarray:

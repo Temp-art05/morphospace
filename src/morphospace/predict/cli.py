@@ -6,8 +6,9 @@ import re
 
 import typer
 
-from morphospace import config as cfg_mod
-from morphospace.store import db, vectors
+from morphospace import domains
+from morphospace.domains.cli import domain_option, load_cfg, open_con
+from morphospace.store import vectors
 
 predict_app = typer.Typer(
     help="Dự báo: mô hình xếp hạng creative theo dòng app (chia theo thời gian, NDCG ± khoảng tin cậy).",
@@ -18,12 +19,10 @@ predict_app = typer.Typer(
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
-def _open():
-    c = cfg_mod.load()
-    if not c.db_path.exists():
-        typer.echo("Chưa có kho: chạy `ms init` trước.", err=True)
-        raise typer.Exit(2)
-    return c, db.connect(c.db_path), vectors.connect(c.vectors_dir)
+def _open(domain: str | None = None):
+    c = load_cfg(domain)
+    con = open_con(c)
+    return c, con, vectors.connect(c.vectors_dir)
 
 
 def _ci(d: dict | None) -> str:
@@ -37,11 +36,12 @@ def train_cmd(
         None, "--genre", help="Chỉ train cho dòng app có genre_path bắt đầu bằng tiền tố này."
     ),
     seed: int = typer.Option(None, help="Hạt giống: cùng seed + cùng dữ liệu ⇒ cùng kết quả."),
+    domain: str = domain_option(),
 ) -> None:
     """Train trên các tuần trước, đánh giá trên các tuần sau; in NDCG@k ± CI95 và lift so với ngẫu nhiên."""
     from morphospace.predict import rank, train
 
-    c, con, vdb = _open()
+    c, con, vdb = _open(domain)
     try:
         r = train.train(c, con, vdb, backend=backend, genre_prefix=genre, seed=seed)
     except (train.NoLabels, rank.RankerUnavailable, ValueError) as e:
@@ -49,7 +49,7 @@ def train_cmd(
         raise typer.Exit(2) from None
     m = r.metrics
     typer.echo(
-        f"{r.run_id} · {r.backend} · nhãn luật {c.label.rule_version} · "
+        f"{r.run_id} · {r.backend} · nhãn luật {domains.get(c.domain).rule_version(c)} · "
         f"nhóm train {r.n_train_groups} / test {r.n_test_groups}"
     )
     for k, v in m["ndcg"].items():
@@ -66,6 +66,7 @@ def score_cmd(
     creative: list[str] = typer.Option(
         None, "--creative", help="Chỉ chấm các creative này (sha256, lặp lại được)."
     ),
+    domain: str = domain_option(),
 ) -> None:
     """Chấm điểm creative bằng mô hình đã train và dựng lớp địa hình trên bản đồ."""
     from morphospace.predict import rank, train
@@ -73,7 +74,7 @@ def score_cmd(
     bad = [x for x in creative or [] if not _SHA256.fullmatch(x)]
     if bad:
         raise typer.BadParameter(f"creative phải là sha256 (64 ký tự hex thường): {', '.join(bad)}")
-    c, con, vdb = _open()
+    c, con, vdb = _open(domain)
     try:
         r = train.score(c, con, vdb, run_id=run, creative_ids=creative or None)
     except (train.NoModel, rank.RankerUnavailable) as e:
@@ -93,11 +94,14 @@ def score_cmd(
 
 
 @predict_app.command("report")
-def report_cmd(run: str = typer.Option(None, "--run", help="Id lần train (mặc định: mới nhất).")) -> None:
+def report_cmd(
+    run: str = typer.Option(None, "--run", help="Id lần train (mặc định: mới nhất)."),
+    domain: str = domain_option(),
+) -> None:
     """Ghi báo cáo Markdown + JSON vào data/reports/ (NDCG ± CI, baseline, SHAP theo trục)."""
     from morphospace.predict import report, train
 
-    c, con, _ = _open()
+    c, con, _ = _open(domain)
     try:
         md, js = report.write(c, con, run)
     except train.NoModel as e:

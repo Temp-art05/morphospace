@@ -17,8 +17,9 @@ from pathlib import Path
 
 import numpy as np
 
+from morphospace import domains
 from morphospace.disk import ensure_free
-from morphospace.space import axes as axes_mod
+from morphospace.domains import axes_engine
 from morphospace.space import clustering, density, projection
 
 
@@ -86,14 +87,16 @@ def build(
             if v is not None
         },
     )
-    axes_mod.compute_all(con)
-    data = projection.load_matrix(sc, con, vdb)
+    dom = domains.current(cfg)
+    axes_engine.compute_all(con, dom.axes, dom.tags)
+    data = projection.load_matrix(sc, con, vdb, axes=dom.axes)
     if not data.ids:
         raise NoVectors(f"chưa có embedding `{sc.embed_space}` ({sc.segment}): chạy `ms perceive run` trước")
     n = len(data.ids)
     use_method = "pca" if n < 10 else sc.method
     reducer = projection.Reducer.fit(data.emb, sc.pca_dim, sc.seed)
-    weights = projection.axis_weight_vector(sc.axis_weights)
+    axis_weights = dom.axis_weights(cfg)
+    weights = dom.axes.weight_vector(axis_weights)
     X = projection.combine(reducer.transform(data.emb), data.axes, weights, sc.axis_block_weight)
     proj = projection.make_projector(
         use_method, n_neighbors=sc.n_neighbors, min_dist=sc.min_dist, seed=sc.seed, n_epochs=n_epochs
@@ -126,8 +129,8 @@ def build(
         "min_cluster_size": sc.min_cluster_size,
         "knn_k": sc.knn_k,
         "axis_block_weight": sc.axis_block_weight,
-        "axis_weights": dict(sc.axis_weights),
-        "axes_version": axes_mod.AXES_VERSION,
+        "axis_weights": dict(axis_weights),
+        "axes_version": dom.axes.version,
         "embed_model": data.embed_model,
         "embed_model_version": data.embed_version,
     }
@@ -145,7 +148,7 @@ def build(
                 run_id,
                 json.dumps(params, ensure_ascii=False),
                 json.dumps(metrics),
-                _snapshot(data.ids, data.embed_version, axes_mod.AXES_VERSION),
+                _snapshot(data.ids, data.embed_version, dom.axes.version),
             ],
         )
         con.execute("UPDATE space_model SET is_current = false WHERE embed_space = ?", [sc.embed_space])
@@ -161,7 +164,7 @@ def build(
                 sc.segment,
                 data.embed_model,
                 data.embed_version,
-                axes_mod.AXES_VERSION,
+                dom.axes.version,
                 reducer.n_components,
                 json.dumps(params, ensure_ascii=False),
                 n,
@@ -171,7 +174,7 @@ def build(
         _write_points(con, space_id, data.ids, xy, labels, dens, kdist, is_fit=True)
         for cl in sorted(set(labels.tolist()) - {-1}):
             m = labels == cl
-            summary = {"axes_mean": {a.name: _nanmean(data.axes[m, j]) for j, a in enumerate(axes_mod.AXES)}}
+            summary = {"axes_mean": {a.name: _nanmean(data.axes[m, j]) for j, a in enumerate(dom.axes.axes)}}
             con.execute(
                 "INSERT INTO space_cluster VALUES (?, ?, ?, ?, ?, ?)",
                 [
@@ -243,7 +246,8 @@ def add(cfg, con, vdb, space_id: str | None = None) -> AddReport:
     todo = [r[0] for r in con.execute("SELECT id FROM creative ORDER BY id").fetchall() if r[0] not in have]
     if not todo:
         return AddReport(sm["id"], 0)
-    axes_mod.compute_all(con, todo, sm["axes_version"])
+    dom = domains.current(cfg)
+    axes_engine.compute_all(con, dom.axes, dom.tags, todo, sm["axes_version"])
     data = projection.load_matrix(
         sc,
         con,
@@ -252,11 +256,12 @@ def add(cfg, con, vdb, space_id: str | None = None) -> AddReport:
         model=sm["embed_model"],
         model_version=sm["embed_model_version"],
         version=sm["axes_version"],
+        axes=dom.axes,
     )
     if not data.ids:
         return AddReport(sm["id"], 0, data.n_missing_vec, data.n_other_version)
     reducer = joblib.load(d / "reducer.joblib")
-    weights = projection.axis_weight_vector(params.get("axis_weights", {}))
+    weights = dom.axes.weight_vector(params.get("axis_weights", {}))
     X = projection.combine(
         reducer.transform(data.emb), data.axes, weights, params.get("axis_block_weight", 1.0)
     )

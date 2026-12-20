@@ -300,3 +300,15 @@ packs_dir = "packs"        # tương đối data_dir
 diandian = 0.4
 adlib = 0.2
 similar = 0.4
+
+[domains.store_listing]    # domain mẫu P9 (ms … --domain store_listing); kho riêng data/domains/store_listing/
+rule_version = "store-listing-cvr-v1"
+min_visitors = 500         # variant ít lượt xem trang hơn ⇒ bỏ khỏi nhãn
+min_group_size = 2         # nhóm store × app × thí nghiệm × locale ít variant hơn ⇒ bỏ
+top_frac = 0.2             # top 20 % nhóm …
+alpha = 0.05               # … VÀ vượt trung vị CVR nhóm có ý nghĩa (bootstrap Beta-binomial)
+n_boot = 1000
+seed = 42
+
+[domains.store_listing.axis_weights]   # trục → trọng số khi dựng bản đồ (mặc định 1)
+# caption = 1.0

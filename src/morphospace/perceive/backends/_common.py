@@ -156,13 +156,26 @@ def get_env_key(cfg: config.Config, name: str) -> str:
 
 # --- prompt + parse JSON cho tagger -----------------------------------------------------------------------
 
-TAG_SYSTEM = (
-    "You label mobile-app advertising creatives for a marketing research tool. "
+_TAG_SUBJECT_DEFAULT = "mobile-app advertising creatives"
+_TAG_SYSTEM_TMPL = (
+    "You label {subject} for a marketing research tool. "
     "Answer with ONE JSON object only, no prose, no markdown. "
     "Use only the fields and enum values in the JSON schema; each field is "
     '{"value": <allowed value>, "confidence": <number 0..1>}. '
     "Never infer race, ethnicity, skin colour, nationality, religion, sexual orientation or politics."
 )
+# ua_app (tags-v1): giữ nguyên chuỗi cũ
+TAG_SYSTEM = _TAG_SYSTEM_TMPL.replace("{subject}", _TAG_SUBJECT_DEFAULT)
+
+
+def tag_system(schema: dict | None) -> str:
+    """System prompt theo domain của JSON schema tagger nhận (`title` = `<version>:<segment>`).
+
+    Schema lạ/không title ⇒ `TAG_SYSTEM` (ua_app)."""
+    from morphospace.domains.tags import schema_for
+
+    ts = schema_for(schema, None)
+    return _TAG_SYSTEM_TMPL.replace("{subject}", ts.subject_en) if ts is not None else TAG_SYSTEM
 
 
 def tag_prompt(segment: str, schema: dict, context: dict, *, n_frames: int, has_video: bool = False) -> str:

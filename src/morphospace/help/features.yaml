@@ -67,6 +67,42 @@ features:
     next: perceive
     cli: ms ingest manual
     web: null
+  - id: domains.list
+    cycle_step: 1
+    title: Danh sách lĩnh vực
+    summary: >-
+      Liệt kê các lĩnh vực (domain) phần mềm hiểu: ua_app (creative quảng cáo app, mặc định) và store_listing (ảnh
+      trang store). Mỗi lĩnh vực có schema tag, bộ trục, luật "thắng" và kho dữ liệu riêng. Các lệnh perceive,
+      space, label, predict nhận `--domain` để chạy cho lĩnh vực đó.
+    inputs: [registry domain (nội bộ + entry point morphospace.domains)]
+    outputs: [tên, version schema tag / trục / luật nhãn, connector]
+    prev: decide
+    next: perceive
+    cli: ms domains list
+    web: null
+  - id: domains.show
+    cycle_step: 1
+    title: Chi tiết một lĩnh vực
+    summary: Xem trường tag, các trục và đầu vào của chúng, luật thắng và thư mục kho của một lĩnh vực.
+    inputs: [tên domain]
+    outputs: [bảng trường tag, trục, luật thắng, connector]
+    prev: decide
+    next: perceive
+    cli: ms domains show
+    web: null
+  - id: domains.import
+    cycle_step: 1
+    title: Nhập số liệu cho một lĩnh vực
+    summary: >-
+      Nhập file CSV (+ thư mục file creative) vào kho của lĩnh vực chọn bằng `--domain`. store_listing: CSV thí
+      nghiệm store listing tự xuất từ Play Console / App Store Connect (mẫu docs/store-listing-template.csv) + ảnh
+      variant. ua_app: giống `ms ingest manual`. Chạy lại không sinh trùng.
+    inputs: [CSV số liệu, thư mục file, --domain]
+    outputs: [listing_metric + creative (store_listing) hoặc metric_daily + creative (ua_app)]
+    prev: decide
+    next: perceive
+    cli: ms domains import
+    web: null
   - id: ingest.status
     cycle_step: 1
     title: Trạng thái thu thập
@@ -144,7 +180,8 @@ features:
     title: Nhận thức creative
     summary: >-
       Máy "xem" từng creative: tách cảnh, tìm hook 3 giây đầu, đọc chữ và lời, đo màu, độ nét,
-      chỗ mắt nhìn, rồi gắn tag theo schema cố định và tính embedding. Phần đã có thì bỏ qua.
+      chỗ mắt nhìn, rồi gắn tag theo schema cố định và tính embedding. Phần đã có thì bỏ qua. Thêm `--domain` để
+      chạy cho lĩnh vực khác (vd store_listing: schema tag riêng, kho riêng).
     inputs: [creative trong kho (ms ingest / ms media add)]
     outputs: [tag (source inferred + model + version), embedding full/hook/shot, đặc trưng màu/nhịp/chữ/chất lượng]
     prev: ingest
@@ -192,6 +229,7 @@ features:
       Tính 9 trục dễ hiểu (con người, màu, giao diện app, chữ, nhịp, hook, âm thanh, cốt truyện, độ trau chuốt) từ tag
       và đặc trưng, ghép với embedding rồi trải mọi creative lên bản đồ 2D: creative giống nhau nằm gần nhau, gom
       thành cụm, chỗ dày/thưa cho biết vùng đã khai thác hay còn trống. Bản đồ cố định; dựng lại tạo bản mới.
+      Thêm `--domain` để dựng bản đồ của lĩnh vực khác bằng bộ trục của lĩnh vực đó.
     inputs: [embedding (ms perceive run), tag, đặc trưng màu/nhịp/chữ]
     outputs: [trục 0–1 (có lý do khi trống), toạ độ 2D, cụm, mật độ, model_run]
     prev: perceive
@@ -307,7 +345,8 @@ features:
     summary: >-
       So các creative chạy trong cùng adset cùng tuần: xếp hạng theo chỉ số chính của campaign (IPM, CPI hoặc ROAS D7),
       creative top 20 % và vượt trung vị nhóm một cách chắc chắn (không do một ngày may mắn) được đánh dấu thắng.
-      Creative tiêu quá ít tiền bị bỏ qua (ngưỡng theo mạng). Đây là số quan sát, chỉ để xếp ưu tiên.
+      Creative tiêu quá ít tiền bị bỏ qua (ngưỡng theo mạng). Đây là số quan sát, chỉ để xếp ưu tiên. Với
+      `--domain store_listing`: thắng theo tỉ lệ chuyển đổi (cài / lượt xem trang) trong thí nghiệm store listing.
     inputs: [số liệu theo ngày của creative (ms ingest …), cây campaign → adset → ad]
     outputs: [nhãn rank_pct / thắng theo nhóm adset × tuần, model_run]
     prev: space
@@ -320,7 +359,7 @@ features:
     summary: >-
       Học từ các tuần trước để đoán creative nào sẽ đứng đầu nhóm, rồi chấm thử trên các tuần sau (máy chưa được
       thấy). Báo độ chính xác NDCG kèm khoảng tin cậy và so với xếp ngẫu nhiên / thứ tự của team. Đầu vào là hình
-      (embedding), 9 trục, dòng app, mạng và geo.
+      (embedding), 9 trục, dòng app, mạng và geo. Thêm `--domain` để học cho lĩnh vực khác (trục + nhãn riêng).
     inputs: [nhãn (ms label build), embedding + 9 trục (ms space build)]
     outputs: [mô hình trong data/models/predict, NDCG@k ± CI, lift, model_run]
     prev: space

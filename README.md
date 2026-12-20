@@ -548,6 +548,36 @@ uv run ms app pack <app> [--run ID] [--out DIR] [--json]   # data/packs/<app>-<Y
   `GET /api/apps/{id}/pack/file/{name}`. POST chỉ ghi kho local; run chạy ở tiến trình con (đang chạy ⇒ 409). Web:
   tab **App mới** (`#/apps`): dán link → xác nhận hồ sơ → chọn đối thủ → 10 bước (chạy lại từ một bước) → gói.
 
+## Lĩnh vực (domain plugin)
+
+Khung (kho, nhận thức, không gian, nhãn, dự báo) không gắn cứng vào quảng cáo app: phần riêng của một lĩnh vực
+(schema tag, bộ trục, luật "thắng", connector, cấu hình) nằm sau giao diện `Domain` (`src/morphospace/domains/`).
+`ua_app` là mặc định (mọi lệnh cũ giữ nguyên hành vi); `store_listing` là domain mẫu: ảnh chụp màn hình / feature
+graphic trên trang store, thắng = tỉ lệ chuyển đổi (installs / visitors) trong thí nghiệm store listing.
+
+```bash
+uv run ms domains list
+uv run ms domains show store_listing
+uv run ms domains import listing.csv --domain store_listing --files ./variants   # mẫu docs/store-listing-template.csv
+uv run ms perceive run --domain store_listing [--backend fake|local|api]
+uv run ms space build --domain store_listing [--method pca]
+uv run ms label build --domain store_listing
+uv run ms predict train --domain store_listing && uv run ms predict score --domain store_listing
+```
+
+- **Kho tách theo domain:** `ua_app` = `data/` như cũ; domain khác = `data/domains/<tên>/` (DuckDB, vector, media,
+  model, báo cáo riêng; `models_cache` dùng chung). Kho được đóng dấu tên domain (`store_meta`): mở nhầm ⇒ lỗi rõ.
+  Domain chọn bằng `--domain` (perceive run|status, space build|add, label build, predict train|score|report,
+  domains import); không có biến môi trường. Các lệnh khác (ingest, ua, causal, generate, app, serve…) luôn là ua_app.
+- **CSV store listing:** người dùng tự xuất từ Play Console (Store listing experiments) hoặc App Store Connect
+  (Product Page Optimization); alias cột Play/iOS (`Store listing visitors`, `First-time installers`, `Package name`,
+  `Variant`…), `--map trường=Cột` ghi đè. Chỉ nhận ảnh. Không cào store.
+- **Luật nhãn** `[domains.store_listing]`: nhóm store × app × thí nghiệm × locale, bỏ variant < `min_visitors`
+  (500), thắng = top 20 % và vượt trung vị CVR nhóm có ý nghĩa (bootstrap Beta-binomial, tất định).
+- Luật pháp lý (không suy ra chủng tộc/màu da/dân tộc) nằm trong `TagSchema` chung: domain nào cũng không tắt được.
+- Thêm domain thứ ba (vd landing page): làm theo `docs/architecture.md` mục "Thêm domain mới"; domain ngoài repo
+  đăng ký qua entry point `morphospace.domains`.
+
 ## Trợ giúp
 
 Mọi lệnh, route `/api/*` và trang web có một mục trong `src/morphospace/help/features.yaml` (test chặn thiếu): làm gì,

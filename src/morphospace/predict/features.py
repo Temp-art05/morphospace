@@ -16,9 +16,10 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
+from morphospace.domains.axes_engine import AxisSet
 from morphospace.label import rules
 from morphospace.space import projection
-from morphospace.space.axes import AXES, AXES_VERSION
+from morphospace.space.axes import AXES, AXES_SET
 
 GENRE_LEVELS = 3
 TOP_GEOS = 8
@@ -61,25 +62,30 @@ def _space_model(con) -> dict | None:
     return {"model": r[0], "version": r[1], "axes_version": r[2]} if r else None
 
 
-def _embeddings(cfg, con, vdb) -> tuple[dict[str, np.ndarray], str]:
+def _embeddings(cfg, con, vdb, axes: AxisSet = AXES_SET) -> tuple[dict[str, np.ndarray], str]:
     sm = _space_model(con)
     data = projection.load_matrix(
-        cfg.space, con, vdb, model=sm["model"] if sm else None, model_version=sm["version"] if sm else None
-    )
+        cfg.space, con, vdb, model=sm["model"] if sm else None, model_version=sm["version"] if sm else None,
+        axes=axes,
+    )  # fmt: skip
     emb = {c: data.emb[i].astype(np.float64) for i, c in enumerate(data.ids)}
-    return emb, (sm["axes_version"] if sm else AXES_VERSION) or AXES_VERSION
+    return emb, (sm["axes_version"] if sm else axes.version) or axes.version
 
 
-def _attach_creative_features(df: pd.DataFrame, cfg, con, vdb) -> pd.DataFrame:
-    emb, axes_version = _embeddings(cfg, con, vdb)
+def attach_creative_features(df: pd.DataFrame, cfg, con, vdb, axes: AxisSet = AXES_SET) -> pd.DataFrame:
+    """Gắn `emb` (không gian hiện hành) + `axis_<tên>` theo bộ trục của domain vào frame train/score."""
+    emb, axes_version = _embeddings(cfg, con, vdb, axes)
     df["emb"] = [emb.get(c) for c in df["creative_id"]]
     ids = sorted(set(df["creative_id"]))
-    ax = projection.load_axes(con, ids, axes_version)
+    ax = projection.load_axes(con, ids, axes_version, axes.names)
     pos = {c: i for i, c in enumerate(ids)}
     rows = np.array([pos[c] for c in df["creative_id"]], dtype=int)
-    for j, name in enumerate(AXIS_NAMES):
+    for j, name in enumerate(axes.names):
         df[f"axis_{name}"] = ax[rows, j] if len(rows) else []
     return df
+
+
+_attach_creative_features = attach_creative_features  # tên cũ (longevity_model)
 
 
 def _geo_shares(daily: pd.DataFrame, keys: list[str]) -> dict[tuple, dict[str, float]]:
@@ -122,7 +128,7 @@ def load_frame(con, vdb, cfg, *, genre_prefix: str | None = None) -> pd.DataFram
         shares.get((n, a, w, c), {})
         for n, a, w, c in zip(df["network"], df["adset_ext_id"], df["week"], df["creative_id"], strict=True)
     ]
-    return _attach_creative_features(df, cfg, con, vdb)
+    return attach_creative_features(df, cfg, con, vdb)
 
 
 def load_score_frame(con, vdb, cfg, *, creative_ids: list[str] | None = None) -> pd.DataFrame:
@@ -168,7 +174,7 @@ def load_score_frame(con, vdb, cfg, *, creative_ids: list[str] | None = None) ->
     for col in ("rank_pct", "team_rank"):
         df[col] = np.nan
     df["is_win"] = False
-    return _attach_creative_features(df, cfg, con, vdb)
+    return attach_creative_features(df, cfg, con, vdb)
 
 
 @dataclass
@@ -180,6 +186,11 @@ class FeaturePipeline:
     genre_codes: list[dict[str, int]] = field(default_factory=list)
     network_codes: dict[str, int] = field(default_factory=dict)
     geos: list[str] = field(default_factory=list)
+    axis_names: list[str] | None = None  # trục của domain (None ⇒ 9 trục ua_app; pickle cũ không có trường)
+
+    @property
+    def _axes(self) -> list[str]:
+        return list(getattr(self, "axis_names", None) or AXIS_NAMES)
 
     def fit(self, train: pd.DataFrame) -> FeaturePipeline:
         from sklearn.decomposition import PCA
@@ -211,7 +222,7 @@ class FeaturePipeline:
     def names(self) -> list[str]:
         return (
             [f"emb_{i}" for i in range(self.emb_dim)]
-            + [f"axis_{a}" for a in AXIS_NAMES]
+            + [f"axis_{a}" for a in self._axes]
             + [f"genre_l{i + 1}" for i in range(GENRE_LEVELS)]
             + ["network"]
             + [f"geo_{g}" for g in self.geos]
@@ -220,7 +231,7 @@ class FeaturePipeline:
 
     def groups(self) -> dict[str, list[str]]:
         out = {"embedding": [f"emb_{i}" for i in range(self.emb_dim)]}
-        out.update({f"axis:{a}": [f"axis_{a}"] for a in AXIS_NAMES})
+        out.update({f"axis:{a}": [f"axis_{a}"] for a in self._axes})
         out["genre"] = [f"genre_l{i + 1}" for i in range(GENRE_LEVELS)]
         out["network"] = ["network"]
         out["geo"] = [f"geo_{g}" for g in self.geos] + ["geo_other"]
@@ -240,7 +251,7 @@ class FeaturePipeline:
                 X[i, : self.emb_dim] = self.pca.transform(_l2(np.asarray(e, dtype=np.float64)[None, :]))[0]
         else:
             n_missing = int(sum(e is None for e in df["emb"]))
-        for a in AXIS_NAMES:
+        for a in self._axes:
             X[:, col[f"axis_{a}"]] = df[f"axis_{a}"].to_numpy(dtype=float)
         for i, g in enumerate(df["genre_path"]):
             parts = split_genre(g)

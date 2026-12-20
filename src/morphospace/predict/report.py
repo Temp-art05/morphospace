@@ -6,9 +6,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from morphospace import domains
 from morphospace.disk import ensure_free
 from morphospace.predict.train import get_run
-from morphospace.space.axes import BY_NAME
 
 D5 = (
     "Đây là tương quan trên số liệu quan sát: chỉ dùng để xếp ưu tiên creative/hướng thử. "
@@ -27,10 +27,14 @@ def build(con, run_id: str | None = None) -> dict:
     ks = [str(k) for k in params.get("ks", [])] or sorted(m.get("ndcg", {}))
     shap = m.get("shap", {}).get("groups", {})
     axes = []
+    try:  # tên trục theo domain của lần train (run trước P9 không có khoá ⇒ ua_app)
+        by_name = domains.get(params.get("domain") or domains.DEFAULT).axes.by_name
+    except domains.DomainError:
+        by_name = {}
     for g, v in shap.items():
         if g.startswith("axis:"):
             name = g.removeprefix("axis:")
-            axes.append({"axis": name, "title": BY_NAME[name].title_vi if name in BY_NAME else name, **v})
+            axes.append({"axis": name, "title": by_name[name].title_vi if name in by_name else name, **v})
     axes.sort(key=lambda r: -r["mean_abs"])
     return {
         "run_id": rid,
@@ -38,6 +42,7 @@ def build(con, run_id: str | None = None) -> dict:
         "backend": params.get("backend"),
         "backend_version": params.get("backend_version"),
         "rule_version": params.get("rule_version"),
+        "domain": params.get("domain") or domains.DEFAULT,
         "genre_prefix": params.get("genre_prefix"),
         "train_weeks": params.get("train_weeks"),
         "test_weeks": params.get("test_weeks"),

@@ -16,13 +16,13 @@ from pathlib import Path
 import numpy as np
 
 from morphospace.perceive.backends._common import (
-    TAG_SYSTEM,
     EngineBase,
     get_env_key,
     parse_json_object,
     pick_frames,
     png_bytes,
     tag_prompt,
+    tag_system,
 )
 from morphospace.perceive.base import Item
 
@@ -108,7 +108,7 @@ class GeminiTagClient(EngineBase):
             n = len(fs)
         parts.append(t.Part.from_text(text=tag_prompt(segment, schema, ctx, n_frames=n, has_video=use_video)))
         cfg = t.GenerateContentConfig(
-            system_instruction=TAG_SYSTEM,
+            system_instruction=tag_system(schema),
             response_mime_type="application/json",
             response_json_schema=schema,
             temperature=0.0,
@@ -176,7 +176,7 @@ class ClaudeTagClient(EngineBase):
         msg = self._model.messages.create(
             model=self._model_id,
             max_tokens=OUTPUT_TOKENS,
-            system=TAG_SYSTEM,
+            system=tag_system(schema),
             output_config={
                 "effort": "low",
                 "format": {"type": "json_schema", "schema": claude_schema(schema)},
